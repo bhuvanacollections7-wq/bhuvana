@@ -178,7 +178,7 @@ export default function StaffPunch({ embedded = false }: { embedded?: boolean })
 
         <div className="text-center mb-6">
           <div className="w-20 h-20 rounded-2xl bg-[#FDF1E6] ring-1 ring-[#B8893E]/40 mx-auto mb-3 overflow-hidden shadow-sm">
-            <img src={BRAND_LOGO} alt="Bhuvana Bridal and Covering logo" className="block w-full h-full object-cover" />
+            <img src={BRAND_LOGO} alt="Bhuvana Bridal and Covering logo" className="block w-full h-full object-contain p-2" />
           </div>
           <h1 className="text-xl font-black text-[#111111] uppercase tracking-tight">{BRAND_EN}</h1>
           <p className="text-xs font-bold text-[#A4164E] uppercase tracking-widest mt-0.5">Staff Self-Punch Portal</p>

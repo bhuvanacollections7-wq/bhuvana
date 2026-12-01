@@ -13,27 +13,42 @@ export type SnapshotProduct = {
   price?: number;
 };
 
-type MoveType = 'RESTOCK' | 'SALE' | 'RETURN' | 'DAMAGE' | 'CORRECTION';
+type MoveType = 'OPENING' | 'RESTOCK' | 'SALE' | 'RETURN' | 'DAMAGE' | 'CORRECTION' | 'EDIT';
 type Range = 'all' | 'today' | 'week' | 'month' | 'custom';
 
 const TYPE_META: Record<MoveType, { label: string; cls: string }> = {
+  OPENING: { label: 'Opening', cls: 'border-violet-200 bg-violet-50 text-violet-700' },
   RESTOCK: { label: 'Restock', cls: 'border-emerald-200 bg-emerald-50 text-emerald-700' },
   SALE: { label: 'Sale', cls: 'border-[#A4164E]/25 bg-[#FFF7EE] text-[#A4164E]' },
   RETURN: { label: 'Return', cls: 'border-blue-200 bg-blue-50 text-blue-700' },
   DAMAGE: { label: 'Lost / Damaged', cls: 'border-orange-200 bg-orange-50 text-orange-700' },
-  CORRECTION: { label: 'Count', cls: 'border-gray-200 bg-gray-100 text-gray-700' },
+  CORRECTION: { label: 'Reconcile', cls: 'border-amber-200 bg-amber-50 text-amber-700' },
+  EDIT: { label: 'Edited', cls: 'border-gray-200 bg-gray-100 text-gray-700' },
 };
 
-/** Reasons are stored as "sale" or "TYPE: note" by the billing and adjustment screens. */
-const parseReason = (reason: string, adjustment: number): { type: MoveType; note: string } => {
+/**
+ * Reasons are stored as "TYPE: [Variant] note" (older rows: "sale" or
+ * "TYPE: note"). A [Variant] tag means the counts are that variant's.
+ */
+const parseReason = (
+  reason: string,
+  adjustment: number,
+): { type: MoveType; note: string; variant: string } => {
   const raw = (reason || '').trim();
-  if (/^sale$/i.test(raw)) return { type: 'SALE', note: '' };
-  const m = /^(RESTOCK|DAMAGE|RETURN|CORRECTION)\s*:\s*(.*)$/i.exec(raw);
+  if (/^sale$/i.test(raw)) return { type: 'SALE', note: '', variant: '' };
+  const m = /^(OPENING|RESTOCK|SALE|DAMAGE|RETURN|CORRECTION|EDIT)\s*:\s*(.*)$/i.exec(raw);
   if (m) {
-    const note = m[2].trim();
-    return { type: m[1].toUpperCase() as MoveType, note: note === 'Manual stock adjustment' ? '' : note };
+    let rest = m[2].trim();
+    let variant = '';
+    const v = /^\[([^\]]+)\]\s*(.*)$/.exec(rest);
+    if (v) {
+      variant = v[1].trim();
+      rest = v[2].trim();
+    }
+    const note = rest === 'Manual stock adjustment' ? '' : rest;
+    return { type: m[1].toUpperCase() as MoveType, note, variant };
   }
-  return { type: adjustment >= 0 ? 'RESTOCK' : 'DAMAGE', note: raw };
+  return { type: adjustment >= 0 ? 'RESTOCK' : 'DAMAGE', note: raw, variant: '' };
 };
 
 const startOf = (range: Range): Date | null => {
@@ -85,7 +100,14 @@ export default function StockMovements({ products = [] }: { products?: SnapshotP
 
   useEffect(() => { void load(); }, [load]);
 
-  const parsed = useMemo(() => rows.map(r => ({ ...r, ...parseReason(r.reason, r.adjustment) })), [rows]);
+  const parsed = useMemo(
+    () =>
+      rows.map(r => {
+        const p = parseReason(r.reason, r.adjustment);
+        return { ...r, ...p, product_name: p.variant ? `${r.product_name} (${p.variant})` : r.product_name };
+      }),
+    [rows],
+  );
 
   const inRange = useMemo(() => {
     if (range === 'custom') {

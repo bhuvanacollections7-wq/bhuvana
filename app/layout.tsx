@@ -38,8 +38,8 @@ export const metadata: Metadata = {
     title: "Bhuvana Bridal and Covering",
   },
   icons: {
-    icon: "/logo.png",
-    apple: "/logo.png",
+    icon: "/icon.png",
+    apple: "/apple-touch-icon.png",
   },
 };
 
@@ -58,7 +58,7 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="Bhuvana Bridal and Covering" />
-        <link rel="apple-touch-icon" href="/logo.png" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
       </head>
       <body className="min-h-full flex flex-col bg-[#FFF7EE] text-[#111111]">
         <div id="print-root" />

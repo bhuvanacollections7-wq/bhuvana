@@ -64,7 +64,7 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
     title,
     description: coupon ? `Your exclusive coupon ${coupon.code} from ${shop.name}` : undefined,
     robots: { index: false },
-    openGraph: { title, images: ["/logo.png"] },
+    openGraph: { title, images: ["/icon.png"] },
   };
 }
 

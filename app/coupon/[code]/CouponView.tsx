@@ -37,7 +37,10 @@ async function logoDataUrl(): Promise<string | null> {
     canvas.height = size;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
-    ctx.drawImage(img, 0, 0, size, size);
+    ctx.fillStyle = "#FFF7EE"; // logo is transparent; JPEG would turn it black
+    ctx.fillRect(0, 0, size, size);
+    const pad = size * 0.12;
+    ctx.drawImage(img, pad, pad, size - pad * 2, size - pad * 2);
     return canvas.toDataURL("image/jpeg", 0.9);
   } catch {
     return null;
@@ -59,7 +62,7 @@ export default function CouponView({ shop, coupon, customerName }: { shop: Shop;
       <main className="flex min-h-[100dvh] w-full items-center justify-center bg-[#F6EEE3] p-6">
         <div className="max-w-sm rounded-3xl bg-white p-8 text-center shadow-xl">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt={`${shop.name} logo`} className="mx-auto mb-4 h-20 w-20 rounded-2xl object-cover" />
+          <img src="/logo.png" alt={`${shop.name} logo`} className="mx-auto mb-4 h-20 w-20 rounded-2xl bg-[#FFF7EE] object-contain p-2" />
           <h1 className="text-lg font-black text-[#5E0B2B]">Coupon not found</h1>
           <p className="mt-2 text-sm text-gray-600">Please check the link, or ask {shop.name} to send it again.</p>
         </div>
@@ -107,7 +110,7 @@ export default function CouponView({ shop, coupon, customerName }: { shop: Shop;
           <img
             src="/logo.png"
             alt={`${shop.name} logo`}
-            className="h-[clamp(3.5rem,11dvh,5rem)] w-[clamp(3.5rem,11dvh,5rem)] rounded-full object-cover shadow-lg ring-4 ring-[#C9A063]/70 md:h-28 md:w-28"
+            className="h-[clamp(3.5rem,11dvh,5rem)] w-[clamp(3.5rem,11dvh,5rem)] rounded-full bg-[#FFF7EE] object-contain p-[14%] shadow-lg ring-4 ring-[#C9A063]/70 md:h-28 md:w-28"
           />
           <h1 className="mt-2 font-serif text-lg font-bold leading-tight tracking-wide text-[#E9CC8E] md:mt-4 md:text-xl">{shop.name}</h1>
           <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.35em] text-white/80 md:mt-2">

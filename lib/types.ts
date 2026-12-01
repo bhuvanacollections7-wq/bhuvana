@@ -29,6 +29,20 @@ export type Product = {
   item_type?: 'product' | 'service';
   is_active?: boolean;
   image_url?: string | null;
+
+  // Extra catalog details
+  name_ta?: string | null; // Tamil name
+  variants?: ProductVariant[]; // sizes / colours; product stock = sum of variant stock
+  show_in_billing?: boolean; // false hides it from the billing panel (still listed in Inventory)
+};
+
+export type ProductVariant = {
+  id: string;
+  name: string; // e.g. "M / Red"
+  price: number | null; // null → use the product's price
+  cost: number | null; // null → use the product's cost price
+  stock: number;
+  barcode?: string | null; // each size / colour can carry its own code
 };
 
 export type Customer = {

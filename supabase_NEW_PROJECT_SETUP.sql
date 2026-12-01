@@ -10,7 +10,7 @@
 --   A. Shared helpers
 --   B. Tables: shop settings, categories, products, inventory + stock log, coupons,
 --      expense categories + expenses, staff, attendance, jobs + work assignments,
---      orders + order items, advance orders, customers, measurements
+--      orders + order items, advance orders, customers
 --   C. Credit settlement functions
 --   D. Permissions (the app talks to the database with the public anon key)
 --   E. Live-update (realtime) for attendance and work allocation
@@ -93,6 +93,9 @@ CREATE TABLE IF NOT EXISTS public.products (
   item_type       TEXT NOT NULL DEFAULT 'service',
   barcode         TEXT,
   image_url       TEXT,
+  name_ta         TEXT,
+  variants        JSONB   NOT NULL DEFAULT '[]'::jsonb,
+  show_in_billing BOOLEAN NOT NULL DEFAULT true,
   is_active       BOOLEAN NOT NULL DEFAULT true,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -302,28 +305,6 @@ CREATE TABLE IF NOT EXISTS public.advance_orders (
   updated_at              TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- B13. Tailor measurements (list / preview / print / excel). Never printed on customer receipts.
-CREATE TABLE IF NOT EXISTS public.measurement_orders (
-  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  invoice_no    TEXT NOT NULL,
-  order_kind    TEXT NOT NULL DEFAULT 'INVOICE' CHECK (order_kind IN ('INVOICE', 'ADVANCE')),
-  customer_name TEXT NOT NULL DEFAULT 'Guest',
-  phone         TEXT DEFAULT '',
-  address       TEXT DEFAULT '',
-  status        TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'COMPLETED', 'CANCELLED')),
-  items         JSONB NOT NULL DEFAULT '[]'::jsonb,
-  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS public.measurement_options (
-  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  kind       TEXT NOT NULL CHECK (kind IN ('neck', 'sleeve_type', 'sleeve_length')),
-  name       TEXT NOT NULL,
-  sort_order INT NOT NULL DEFAULT 1000,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (kind, name)
-);
 
 
 -- ----------------------------------------------------------------------------
@@ -452,8 +433,7 @@ BEGIN
   FOREACH t IN ARRAY ARRAY[
     'store_settings', 'categories', 'products', 'inventory', 'inventory_logs', 'coupons',
     'expense_categories', 'expenses', 'staff', 'attendance', 'jobs', 'job_assignments',
-    'customers', 'orders', 'order_items', 'advance_orders',
-    'measurement_orders', 'measurement_options'
+    'customers', 'orders', 'order_items', 'advance_orders'
   ] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS "Allow all" ON public.%I', t);
@@ -511,9 +491,6 @@ CREATE INDEX IF NOT EXISTS idx_attendance_date           ON public.attendance (d
 CREATE INDEX IF NOT EXISTS idx_job_assignments_staff     ON public.job_assignments (staff_id);
 CREATE INDEX IF NOT EXISTS idx_job_assignments_job       ON public.job_assignments (job_id);
 
-CREATE INDEX IF NOT EXISTS idx_measurement_orders_created_at ON public.measurement_orders (created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_measurement_orders_status     ON public.measurement_orders (status);
-CREATE INDEX IF NOT EXISTS idx_measurement_orders_invoice_no ON public.measurement_orders (invoice_no);
 
 
 -- ----------------------------------------------------------------------------

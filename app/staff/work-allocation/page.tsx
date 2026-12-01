@@ -16,7 +16,7 @@ export default function StaffWorkAllocationPage() {
           <img
             src="/logo.png"
             alt="Bhuvana Bridal and Covering"
-            className="w-11 h-11 rounded-xl object-cover flex-shrink-0 ring-2 ring-white/70"
+            className="w-11 h-11 rounded-xl bg-[#FFF7EE] object-contain p-1 flex-shrink-0 ring-2 ring-white/70"
           />
           <div>
             <h1 className="text-base font-black tracking-tight leading-tight">BHUVANA BRIDAL AND COVERING</h1>

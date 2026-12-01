@@ -3,9 +3,7 @@
 import { dbStore } from "@/lib/dbStore";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { validateCoupon } from "@/lib/services/couponService";
-import { measurementStore } from "@/lib/measurementStore";
-import type { ActionResult, MeasurementOption, MeasurementOrder, MeasurementOrderInput, MeasurementStatus, OptionKind } from "@/lib/measurements";
-import { Product, OrderWithRelations, CartItem, Expense, PaymentMode, Category, AdvanceOrderWithRelations, AdvanceOrderStatus } from "@/lib/types";
+import { Product, ProductVariant, OrderWithRelations, CartItem, Expense, PaymentMode, Category, AdvanceOrderWithRelations, AdvanceOrderStatus } from "@/lib/types";
 
 // Helper to serialize Date objects from Postgres to strings
 function serialize<T>(data: T): T {
@@ -63,6 +61,10 @@ export async function createProduct(data: {
   low_stock_alert?: number;
   purchase_price?: number;
   item_type?: 'product' | 'service';
+  barcode?: string | null;
+  name_ta?: string | null;
+  variants?: ProductVariant[];
+  show_in_billing?: boolean;
 }): Promise<Product> {
   return serialize(await dbStore.addProduct(data));
 }
@@ -84,6 +86,17 @@ export async function adjustProductStock(data: {
   newQuantity: number;
 }): Promise<void> {
   return await dbStore.adjustStock(data);
+}
+
+/** Stock-adjust dialog for one variant of a product. */
+export async function setVariantStock(data: {
+  productId: string;
+  variantId: string;
+  newStock: number;
+  type: 'RESTOCK' | 'RETURN' | 'DAMAGE' | 'CORRECTION';
+  note?: string | null;
+}): Promise<void> {
+  return await dbStore.setVariantStock(data);
 }
 
 export type StockMovementRow = {
@@ -494,45 +507,4 @@ export async function saveStoreSettings(settings: {
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to save settings' };
   }
-}
-
-// Measurements (errors are returned, not thrown, so production shows the real message)
-async function guard<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
-  try {
-    return { success: true, data: serialize(await fn()) };
-  } catch (e) {
-    return { success: false, error: (e as Error)?.message || "Unexpected error" };
-  }
-}
-
-export async function fetchMeasurements(): Promise<ActionResult<MeasurementOrder[]>> {
-  return guard(() => measurementStore.list());
-}
-
-export async function createMeasurementOrder(input: MeasurementOrderInput): Promise<ActionResult<MeasurementOrder>> {
-  return guard(() => measurementStore.create(input));
-}
-
-export async function updateMeasurementStatus(id: string, status: MeasurementStatus): Promise<ActionResult<void>> {
-  return guard(() => measurementStore.setStatus(id, status));
-}
-
-export async function removeMeasurement(id: string): Promise<ActionResult<void>> {
-  return guard(() => measurementStore.remove(id));
-}
-
-export async function fetchMeasurementOptions(): Promise<ActionResult<MeasurementOption[]>> {
-  return guard(() => measurementStore.listOptions());
-}
-
-export async function createMeasurementOption(kind: OptionKind, name: string): Promise<ActionResult<MeasurementOption>> {
-  return guard(() => measurementStore.addOption(kind, name));
-}
-
-export async function renameMeasurementOption(id: string, name: string): Promise<ActionResult<MeasurementOption>> {
-  return guard(() => measurementStore.renameOption(id, name));
-}
-
-export async function removeMeasurementOption(id: string): Promise<ActionResult<void>> {
-  return guard(() => measurementStore.removeOption(id));
 }

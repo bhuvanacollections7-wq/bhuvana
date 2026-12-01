@@ -17,7 +17,124 @@ import {
   AdvanceOrderItemRow,
   AdvanceOrderStatus,
   AdvanceOrderWithRelations,
+  ProductVariant,
 } from './types';
+
+// ── Product row helpers ─────────────────────────────────────────────────────
+// Columns added by supabase_product_details_migration.sql. Until that script is
+// run, writes retry without them so saving a product never fails.
+const PRODUCT_EXTRA_COLUMNS = [
+  'name_ta',
+  'variants',
+  'show_in_billing',
+  'barcode',
+] as const;
+
+const isMissingColumnError = (error: any): boolean => {
+  const msg = String(error?.message || '');
+  return error?.code === 'PGRST204' || error?.code === '42703' || /column/i.test(msg);
+};
+
+const parseVariants = (raw: unknown): ProductVariant[] => {
+  let list: unknown = raw;
+  if (typeof raw === 'string') {
+    try { list = JSON.parse(raw); } catch { list = []; }
+  }
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((v: any) => v && String(v.name || '').trim())
+    .map((v: any, i: number) => ({
+      id: String(v.id || `v${i + 1}`),
+      name: String(v.name).trim(),
+      price: v.price === null || v.price === undefined || v.price === '' ? null : Number(v.price),
+      cost: v.cost === null || v.cost === undefined || v.cost === '' ? null : Number(v.cost),
+      stock: Math.max(0, Math.floor(Number(v.stock) || 0)),
+      barcode: v.barcode ? String(v.barcode).trim() || null : null,
+    }));
+};
+
+const productExtras = (p: any) => ({
+  barcode: p.barcode || null,
+  name_ta: p.name_ta || null,
+  variants: parseVariants(p.variants),
+  show_in_billing: p.show_in_billing !== false,
+});
+
+/**
+ * Append one row to the stock ledger (inventory_logs). The reason is stored as
+ * "TYPE: [Variant] note" so the Stock Movements screen can label it; variant
+ * rows carry that variant's own before/after counts. Logging never blocks the
+ * stock change itself, and a no-change is not logged.
+ */
+async function logStockMovement(input: {
+  productId: string;
+  type: 'OPENING' | 'RESTOCK' | 'RETURN' | 'DAMAGE' | 'CORRECTION' | 'EDIT' | 'SALE';
+  before: number;
+  after: number;
+  variantName?: string | null;
+  note?: string | null;
+  reference?: string | null;
+}): Promise<void> {
+  const before = Number(input.before) || 0;
+  const after = Number(input.after) || 0;
+  if (before === after || !isSupabaseConfigured) return;
+  const tag = input.variantName ? `[${input.variantName}] ` : '';
+  try {
+    await supabase.from('inventory_logs').insert({
+      product_id: input.productId,
+      old_quantity: before,
+      new_quantity: after,
+      adjustment: after - before,
+      reason: `${input.type}: ${tag}${(input.note || '').trim()}`.trim(),
+      reference_id: input.reference || null,
+    });
+  } catch (err) {
+    console.warn('Failed to record stock movement:', err);
+  }
+}
+
+/** Log every variant/stock difference between two versions of a product. */
+async function logStockDiff(
+  productId: string,
+  before: { stock: number; variants: ProductVariant[] },
+  after: { stock: number; variants: ProductVariant[] },
+  type: 'OPENING' | 'EDIT',
+): Promise<void> {
+  const note = type === 'OPENING' ? 'Opening stock' : 'Changed in product form';
+  if (before.variants.length === 0 && after.variants.length === 0) {
+    await logStockMovement({ productId, type, before: before.stock, after: after.stock, note });
+    return;
+  }
+  // Moving from a single count to variants (or back): close the old count first.
+  if (before.variants.length === 0 && before.stock > 0) {
+    await logStockMovement({ productId, type: 'EDIT', before: before.stock, after: 0, note: 'Split into variants' });
+  }
+  for (const old of before.variants) {
+    if (!after.variants.some((v) => v.id === old.id)) {
+      await logStockMovement({ productId, type: 'EDIT', variantName: old.name, before: old.stock, after: 0, note: 'Variant removed' });
+    }
+  }
+  for (const v of after.variants) {
+    const old = before.variants.find((o) => o.id === v.id);
+    await logStockMovement({
+      productId,
+      type: old ? type : 'OPENING',
+      variantName: v.name,
+      before: old ? old.stock : 0,
+      after: v.stock,
+      note: old ? note : 'Opening stock',
+    });
+  }
+  if (after.variants.length === 0 && after.stock > 0) {
+    await logStockMovement({ productId, type, before: 0, after: after.stock, note: 'Variants turned off' });
+  }
+}
+
+const withoutExtraColumns = (row: Record<string, any>) => {
+  const copy = { ...row };
+  for (const c of PRODUCT_EXTRA_COLUMNS) delete copy[c];
+  return copy;
+};
 
 // Utility to generate unique ID
 const uid = () => {
@@ -197,7 +314,6 @@ export const dbStore = {
               category: p.category || '',
               gst_rate: Number(p.gst_percent || 0),
               hsn_code: p.barcode || p.sku || null,
-              barcode: p.barcode || null,
               // selling_price: prefer price column first (direct fee), fall back to offer_price
               selling_price: Number(p.price || p.offer_price || 0),
               sku: p.sku || `SKU-${p.id}`,
@@ -212,6 +328,7 @@ export const dbStore = {
               is_active: p.is_active !== false,
               created_at: p.created_at || new Date().toISOString(),
               image_url: p.image_url || p.image || null,
+              ...productExtras(p),
             }));
 
           // Merge: add brochure items not yet in Supabase (by SKU / name)
@@ -416,7 +533,7 @@ export const dbStore = {
             category: data.category,
             gst_rate: Number(data.gst_percent || 0),
             hsn_code: data.barcode || data.sku || null,
-            selling_price: Number(data.offer_price || data.price || 0),
+            selling_price: Number(data.price || data.offer_price || 0),
             sku: data.sku,
             stock_quantity: Number(data.stock_quantity ?? data.stock ?? 0),
             low_stock_alert: Number(data.low_stock_alert || 5),
@@ -428,6 +545,7 @@ export const dbStore = {
             item_type: data.item_type,
             is_active: data.is_active !== false,
             created_at: data.created_at,
+            ...productExtras(data),
           };
         }
       } catch (err) {
@@ -455,6 +573,10 @@ export const dbStore = {
     low_stock_alert?: number;
     purchase_price?: number;
     item_type?: 'product' | 'service';
+    barcode?: string | null;
+    name_ta?: string | null;
+    variants?: ProductVariant[];
+    show_in_billing?: boolean;
   }): Promise<Product> {
     const sku = input.sku || `BB-${Date.now().toString().slice(-6)}`;
     const stockQuantity = Number(input.stock_quantity ?? 999);
@@ -464,27 +586,42 @@ export const dbStore = {
 
     if (isSupabaseConfigured) {
       try {
-        const { data, error } = await supabase
-          .from('products')
-          .insert({
-            name: input.name,
-            description: input.description || '',
-            category: input.category,
-            price: sellingPrice,
-            offer_price: sellingPrice,
-            purchase_price: purchasePrice,
-            gst_percent: input.gst_rate || 0,
-            sku,
-            stock_quantity: stockQuantity,
-            stock: stockQuantity,
-            low_stock_alert: lowStockAlert,
-            item_type: input.item_type || 'product',
-            is_active: true,
-          })
-          .select()
-          .single();
+        const row: Record<string, any> = {
+          name: input.name,
+          description: input.description || '',
+          category: input.category,
+          price: sellingPrice,
+          offer_price: sellingPrice,
+          purchase_price: purchasePrice,
+          gst_percent: input.gst_rate || 0,
+          sku,
+          stock_quantity: stockQuantity,
+          stock: stockQuantity,
+          low_stock_alert: lowStockAlert,
+          item_type: input.item_type || 'product',
+          is_active: true,
+          barcode: input.barcode || null,
+          name_ta: input.name_ta || null,
+          variants: input.variants || [],
+          show_in_billing: input.show_in_billing !== false,
+        };
+        let { data, error } = await supabase.from('products').insert(row).select().single();
+        if (error && isMissingColumnError(error)) {
+          console.warn('products: extra columns missing — run supabase_product_details_migration.sql');
+          ({ data, error } = await supabase
+            .from('products')
+            .insert(withoutExtraColumns(row))
+            .select()
+            .single());
+        }
 
         if (!error && data) {
+          await logStockDiff(
+            String(data.id),
+            { stock: 0, variants: [] },
+            { stock: Number(data.stock_quantity || 0), variants: parseVariants(data.variants) },
+            'OPENING',
+          );
           return {
             id: String(data.id),
             name: data.name,
@@ -497,7 +634,9 @@ export const dbStore = {
             stock_quantity: Number(data.stock_quantity || 0),
             low_stock_alert: Number(data.low_stock_alert || 5),
             purchase_price: Number(data.purchase_price || 0),
+            item_type: data.item_type || 'product',
             created_at: data.created_at || new Date().toISOString(),
+            ...productExtras(data),
           };
         }
       } catch (err) {
@@ -535,6 +674,11 @@ export const dbStore = {
   async updateProduct(id: string, patch: Partial<Product>): Promise<Product | null> {
     if (isSupabaseConfigured) {
       try {
+        // Remember the stock before a form edit so the change is logged.
+        const touchesStock = patch.stock_quantity !== undefined || patch.variants !== undefined;
+        const { data: previous } = touchesStock
+          ? await supabase.from('products').select('*').eq('id', id).single()
+          : { data: null };
         const payload: Record<string, any> = {};
         if (patch.name !== undefined) payload.name = patch.name;
         if (patch.description !== undefined) payload.description = patch.description;
@@ -552,15 +696,36 @@ export const dbStore = {
         if (patch.low_stock_alert !== undefined) payload.low_stock_alert = patch.low_stock_alert;
         if (patch.purchase_price !== undefined) payload.purchase_price = patch.purchase_price;
         if (patch.is_active !== undefined) payload.is_active = patch.is_active;
+        if (patch.barcode !== undefined) payload.barcode = patch.barcode;
+        if (patch.name_ta !== undefined) payload.name_ta = patch.name_ta;
+        if (patch.variants !== undefined) payload.variants = patch.variants;
+        if (patch.show_in_billing !== undefined) payload.show_in_billing = patch.show_in_billing;
 
-        const { data, error } = await supabase
+        let { data, error } = await supabase
           .from('products')
           .update(payload)
           .eq('id', id)
           .select()
           .single();
+        if (error && isMissingColumnError(error)) {
+          console.warn('products: extra columns missing — run supabase_product_details_migration.sql');
+          ({ data, error } = await supabase
+            .from('products')
+            .update(withoutExtraColumns(payload))
+            .eq('id', id)
+            .select()
+            .single());
+        }
 
         if (!error && data) {
+          if (previous) {
+            await logStockDiff(
+              id,
+              { stock: Number(previous.stock_quantity || 0), variants: parseVariants(previous.variants) },
+              { stock: Number(data.stock_quantity || 0), variants: parseVariants(data.variants) },
+              'EDIT',
+            );
+          }
           return {
             id: String(data.id),
             name: data.name,
@@ -568,12 +733,14 @@ export const dbStore = {
             category: data.category,
             gst_rate: Number(data.gst_percent || 0),
             hsn_code: data.sku,
-            selling_price: Number(data.offer_price || data.price || 0),
+            selling_price: Number(data.price || data.offer_price || 0),
             sku: data.sku,
             stock_quantity: Number(data.stock_quantity || 0),
             low_stock_alert: Number(data.low_stock_alert || 5),
             purchase_price: Number(data.purchase_price || 0),
+            item_type: data.item_type || 'product',
             created_at: data.created_at,
+            ...productExtras(data),
           };
         }
       } catch (err) {
@@ -614,6 +781,38 @@ export const dbStore = {
   },
 
   // â”€â”€ INVENTORY ADJUSTMENT & LOGS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  /** Stock-adjust dialog for one variant: set its count, keep the total in step, log why. */
+  async setVariantStock(input: {
+    productId: string;
+    variantId: string;
+    newStock: number;
+    type: 'RESTOCK' | 'RETURN' | 'DAMAGE' | 'CORRECTION';
+    note?: string | null;
+  }): Promise<void> {
+    if (!isSupabaseConfigured) throw new Error('Database is not configured');
+    const { data: prod, error } = await supabase.from('products').select('*').eq('id', input.productId).single();
+    if (error || !prod) throw new Error('Product not found — refresh and try again.');
+    const variants = parseVariants(prod.variants);
+    const variant = variants.find((v) => v.id === input.variantId);
+    if (!variant) throw new Error('That variant no longer exists — refresh and try again.');
+    const before = variant.stock;
+    variant.stock = Math.max(0, Math.floor(Number(input.newStock) || 0));
+    const total = variants.reduce((sum, v) => sum + v.stock, 0);
+    const { error: upErr } = await supabase
+      .from('products')
+      .update({ variants, stock_quantity: total, stock: total })
+      .eq('id', input.productId);
+    if (upErr) throw new Error(upErr.message);
+    await logStockMovement({
+      productId: input.productId,
+      type: input.type,
+      variantName: variant.name,
+      before,
+      after: variant.stock,
+      note: input.note || 'Manual stock adjustment',
+    });
+  },
+
   async adjustStock(input: {
     productId: string | number;
     adjustment: number;
@@ -1293,17 +1492,32 @@ export const dbStore = {
           for (const item of payload.items) {
             if (item.product_id) {
               try {
-                const { data: prod } = await supabase.from('products').select('stock_quantity').eq('id', item.product_id).single();
+                const { data: prod } = await supabase.from('products').select('*').eq('id', item.product_id).single();
                 if (prod) {
-                  const newQty = Math.max(0, Number(prod.stock_quantity || 0) - item.qty);
-                  await supabase.from('products').update({ stock_quantity: newQty, stock: newQty }).eq('id', item.product_id);
-                  await supabase.from('inventory_logs').insert({
-                    product_id: item.product_id,
-                    old_quantity: prod.stock_quantity,
-                    new_quantity: newQty,
-                    adjustment: -item.qty,
-                    reason: 'sale',
-                    reference_id: formattedInvoiceNo,
+                  let newQty = Math.max(0, Number(prod.stock_quantity || 0) - item.qty);
+                  const update: Record<string, any> = {};
+                  // A variant is billed as "Product (Variant)": take the units off that variant.
+                  const variants = parseVariants(prod.variants);
+                  const soldVariant = variants.find(
+                    (v) => (item.name || '').trim().toLowerCase() === `${prod.name} (${v.name})`.toLowerCase(),
+                  );
+                  const variantBefore = soldVariant ? soldVariant.stock : 0;
+                  if (soldVariant) {
+                    soldVariant.stock = Math.max(0, soldVariant.stock - item.qty);
+                    newQty = variants.reduce((sum, v) => sum + v.stock, 0);
+                    update.variants = variants;
+                  }
+                  update.stock_quantity = newQty;
+                  update.stock = newQty;
+                  await supabase.from('products').update(update).eq('id', item.product_id);
+                  // Variant sales are logged with that variant's own counts.
+                  await logStockMovement({
+                    productId: String(item.product_id),
+                    type: 'SALE',
+                    variantName: soldVariant?.name ?? null,
+                    before: soldVariant ? variantBefore : Number(prod.stock_quantity || 0),
+                    after: soldVariant ? soldVariant.stock : newQty,
+                    reference: formattedInvoiceNo,
                   });
                 }
               } catch {
