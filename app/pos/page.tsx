@@ -4239,6 +4239,22 @@ export default function POSBilling() {
                 </span>
               )}
             </button>
+            <button
+              onClick={() => {
+                setActiveTab("orders");
+                setCompletedBillData(null);
+                if (mainScrollRef.current) mainScrollRef.current.scrollTop = 0;
+                window.scrollTo({ top: 0, behavior: "instant" });
+              }}
+              className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
+                activeTab === "orders"
+                  ? "bg-white text-[#27272A] shadow-md"
+                  : "text-white/90 hover:bg-white/20 hover:text-white"
+              }`}
+            >
+              <History className="w-5 h-5 shrink-0" />
+              Order History
+            </button>
             {role === "admin" && (
               <button
                 onClick={() => {
@@ -4262,22 +4278,24 @@ export default function POSBilling() {
                 )}
               </button>
             )}
-            <button
-              onClick={() => {
-                setActiveTab("orders");
-                setCompletedBillData(null);
-                if (mainScrollRef.current) mainScrollRef.current.scrollTop = 0;
-                window.scrollTo({ top: 0, behavior: "instant" });
-              }}
-              className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
-                activeTab === "orders"
-                  ? "bg-white text-[#27272A] shadow-md"
-                  : "text-white/90 hover:bg-white/20 hover:text-white"
-              }`}
-            >
-              <History className="w-5 h-5 shrink-0" />
-              Order History
-            </button>
+            {role === "admin" && (
+              <button
+                onClick={() => {
+                  setActiveTab("analytics");
+                  setCompletedBillData(null);
+                  if (mainScrollRef.current) mainScrollRef.current.scrollTop = 0;
+                  window.scrollTo({ top: 0, behavior: "instant" });
+                }}
+                className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
+                  activeTab === "analytics"
+                    ? "bg-white text-[#27272A] shadow-md"
+                    : "text-white/90 hover:bg-white/20 hover:text-white"
+                }`}
+              >
+                <BarChart2 className="w-5 h-5 shrink-0" />
+                Analytics Dashboard
+              </button>
+            )}
             {role === "admin" && (
               <button
                 onClick={() => {
@@ -4296,38 +4314,24 @@ export default function POSBilling() {
                 Inventory
               </button>
             )}
-            <button
-              onClick={() => {
-                setActiveTab("attendance");
-                setCompletedBillData(null);
-                if (mainScrollRef.current) mainScrollRef.current.scrollTop = 0;
-                window.scrollTo({ top: 0, behavior: "instant" });
-              }}
-              className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
-                activeTab === "attendance"
-                  ? "bg-white text-[#27272A] shadow-md"
-                  : "text-white/90 hover:bg-white/20 hover:text-white"
-              }`}
-            >
-              <UserCheck className="w-5 h-5 shrink-0" />
-              Attendance
-            </button>
-            <button
-              onClick={() => {
-                setActiveTab("work_allocation");
-                setCompletedBillData(null);
-                if (mainScrollRef.current) mainScrollRef.current.scrollTop = 0;
-                window.scrollTo({ top: 0, behavior: "instant" });
-              }}
-              className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
-                activeTab === "work_allocation"
-                  ? "bg-white text-[#27272A] shadow-md"
-                  : "text-white/90 hover:bg-white/20 hover:text-white"
-              }`}
-            >
-              <ClipboardList className="w-5 h-5 shrink-0" />
-              Work Allocation
-            </button>
+            {role === "admin" && (
+              <button
+                onClick={() => {
+                  setActiveTab("expenses");
+                  setCompletedBillData(null);
+                  if (mainScrollRef.current) mainScrollRef.current.scrollTop = 0;
+                  window.scrollTo({ top: 0, behavior: "instant" });
+                }}
+                className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
+                  activeTab === "expenses"
+                    ? "bg-white text-[#27272A] shadow-md"
+                    : "text-white/90 hover:bg-white/20 hover:text-white"
+                }`}
+              >
+                <Wallet className="w-5 h-5 shrink-0" />
+                Expense Tracker
+              </button>
+            )}
             {role === "admin" && (
               <button
                 onClick={() => {
@@ -4364,42 +4368,38 @@ export default function POSBilling() {
                 Birthdays
               </button>
             )}
-            {role === "admin" && (
-              <button
-                onClick={() => {
-                  setActiveTab("analytics");
-                  setCompletedBillData(null);
-                  if (mainScrollRef.current) mainScrollRef.current.scrollTop = 0;
-                  window.scrollTo({ top: 0, behavior: "instant" });
-                }}
-                className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
-                  activeTab === "analytics"
-                    ? "bg-white text-[#27272A] shadow-md"
-                    : "text-white/90 hover:bg-white/20 hover:text-white"
-                }`}
-              >
-                <BarChart2 className="w-5 h-5 shrink-0" />
-                Analytics Dashboard
-              </button>
-            )}
-            {role === "admin" && (
-              <button
-                onClick={() => {
-                  setActiveTab("expenses");
-                  setCompletedBillData(null);
-                  if (mainScrollRef.current) mainScrollRef.current.scrollTop = 0;
-                  window.scrollTo({ top: 0, behavior: "instant" });
-                }}
-                className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
-                  activeTab === "expenses"
-                    ? "bg-white text-[#27272A] shadow-md"
-                    : "text-white/90 hover:bg-white/20 hover:text-white"
-                }`}
-              >
-                <Wallet className="w-5 h-5 shrink-0" />
-                Expense Tracker
-              </button>
-            )}
+            <button
+              onClick={() => {
+                setActiveTab("attendance");
+                setCompletedBillData(null);
+                if (mainScrollRef.current) mainScrollRef.current.scrollTop = 0;
+                window.scrollTo({ top: 0, behavior: "instant" });
+              }}
+              className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
+                activeTab === "attendance"
+                  ? "bg-white text-[#27272A] shadow-md"
+                  : "text-white/90 hover:bg-white/20 hover:text-white"
+              }`}
+            >
+              <UserCheck className="w-5 h-5 shrink-0" />
+              Attendance
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab("work_allocation");
+                setCompletedBillData(null);
+                if (mainScrollRef.current) mainScrollRef.current.scrollTop = 0;
+                window.scrollTo({ top: 0, behavior: "instant" });
+              }}
+              className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
+                activeTab === "work_allocation"
+                  ? "bg-white text-[#27272A] shadow-md"
+                  : "text-white/90 hover:bg-white/20 hover:text-white"
+              }`}
+            >
+              <ClipboardList className="w-5 h-5 shrink-0" />
+              Work Allocation
+            </button>
           </nav>
 
           {/* Bottom Footer Section (Logout + Staff Badge) - Pinned to Bottom */}
