@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { AtSign, RotateCcw, Save, Store, Sparkles, Check, Phone, Mail, MapPin, QrCode, Palette, Upload, ImageOff } from 'lucide-react';
+import { AtSign, RotateCcw, Save, Store, Check, Phone, Mail, MapPin, QrCode, Palette, Upload, ImageOff } from 'lucide-react';
 import {
   BRAND_ADDRESS,
   BRAND_EMAIL,
@@ -112,12 +112,7 @@ const Field = ({ label, children, error }: { label: string; children: React.Reac
   </label>
 );
 
-interface StoreSettingsProps {
-  productsCount?: number;
-  categoriesList?: { name: string; count: number }[];
-}
-
-export default function StoreSettings({ productsCount = 0, categoriesList = [] }: StoreSettingsProps) {
+export default function StoreSettings() {
   const [settings, setSettings] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -615,35 +610,6 @@ export default function StoreSettings({ productsCount = 0, categoriesList = [] }
               </div>
             </div>
           </div>
-        </div>
-
-        {/* CATALOGUE OVERVIEW */}
-        <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm xl:col-span-2">
-          <SectionTitle
-            icon={<Sparkles size={18} />}
-            title="Catalogue Overview"
-            hint="Live synchronized inventory from Supabase database"
-          />
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="rounded-full bg-brand-tint border border-brand/30 px-3.5 py-1 text-xs font-bold text-brand">
-              {productsCount} Items in Live Catalogue
-            </span>
-          </div>
-          {categoriesList.length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {categoriesList.map(cat => (
-                <span
-                  key={cat.name}
-                  className="rounded-full border border-shopSoft bg-gray-50 px-3 py-1 text-xs font-bold text-gray-700"
-                >
-                  {cat.name} ({cat.count})
-                </span>
-              ))}
-            </div>
-          )}
-          <p className="mt-3 text-xs text-gray-500 font-medium">
-            Items, SKU codes, prices, GST rates, and stock adjustments are managed on the Inventory screen.
-          </p>
         </div>
       </div>
     </div>

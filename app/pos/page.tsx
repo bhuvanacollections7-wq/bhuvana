@@ -9680,13 +9680,7 @@ export default function POSBilling() {
         {/* SETTINGS TAB: shop profile, logo, colour theme, contact, address, Instagram, UPI */}
         {role === "admin" && activeTab === "store_settings" && (
           <div className="max-w-7xl mx-auto w-full pb-8">
-            <StoreSettings
-              productsCount={catalog.length}
-              categoriesList={categories.map((c) => ({
-                name: c.name,
-                count: catalog.filter((p) => (p.category || "") === c.name).length,
-              }))}
-            />
+            <StoreSettings />
           </div>
         )}
 
