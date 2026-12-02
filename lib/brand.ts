@@ -26,6 +26,15 @@ export interface ShopProfile {
   gpayNumber: string
   /** WhatsApp message for UPI payment requests */
   upiMessage: string
+  /** How often the counter UPI QR gets a fresh reference note (minutes, 1-60) */
+  upiQrMinutes: number
+  /** Billing defaults: every new bill starts with these */
+  billType: 'gst' | 'non_gst'
+  taxMode: 'inclusive' | 'exclusive'
+  gstRate: number
+  /** Inventory stock alarm */
+  lowStockAlarm: boolean
+  alarmSound: boolean
 }
 
 export const DEFAULT_UPI_MESSAGE = `Hi {name}, thank you for shopping at {shop}! 🌸
@@ -55,6 +64,12 @@ export const DEFAULT_SHOP_PROFILE: ShopProfile = {
   upiPayeeName: 'Bhuvana Bridal and Covering',
   gpayNumber: '63839 50458',
   upiMessage: DEFAULT_UPI_MESSAGE,
+  upiQrMinutes: 2,
+  billType: 'gst',
+  taxMode: 'inclusive',
+  gstRate: 5,
+  lowStockAlarm: true,
+  alarmSound: true,
 }
 
 export const DEFAULT_LOGO = '/logo.png'
@@ -117,6 +132,24 @@ export let BRAND_UPI_ID = DEFAULT_SHOP_PROFILE.upiId
 export let BRAND_UPI_PAYEE = DEFAULT_SHOP_PROFILE.name
 export let BRAND_GPAY_NUMBER = DEFAULT_SHOP_PROFILE.gpayNumber
 export let BRAND_UPI_MESSAGE = DEFAULT_SHOP_PROFILE.upiMessage
+export let BRAND_UPI_QR_MINUTES = DEFAULT_SHOP_PROFILE.upiQrMinutes
+export let BRAND_BILL_TYPE = DEFAULT_SHOP_PROFILE.billType
+export let BRAND_TAX_MODE = DEFAULT_SHOP_PROFILE.taxMode
+export let BRAND_GST_RATE = DEFAULT_SHOP_PROFILE.gstRate
+export let BRAND_LOW_STOCK_ALARM = DEFAULT_SHOP_PROFILE.lowStockAlarm
+export let BRAND_ALARM_SOUND = DEFAULT_SHOP_PROFILE.alarmSound
+
+/** GST rate in %, kept between 0 and 28 (default 5). */
+export const clampGstRate = (v: unknown): number => {
+  const n = Number(v)
+  return Number.isFinite(n) && n >= 0 ? Math.min(28, Math.round(n * 100) / 100) : 5
+}
+
+/** QR renewal time in minutes, kept between 1 and 60 (default 2). */
+export const clampQrMinutes = (v: unknown): number => {
+  const n = Math.round(Number(v))
+  return Number.isFinite(n) && n >= 1 ? Math.min(60, n) : 2
+}
 
 /** Maps a store_settings row (snake_case or camelCase) to a ShopProfile. */
 export const profileFromSettings = (row: any): ShopProfile => ({
@@ -133,6 +166,12 @@ export const profileFromSettings = (row: any): ShopProfile => ({
   upiPayeeName: row?.upi_payee_name ?? row?.upiPayeeName ?? DEFAULT_SHOP_PROFILE.upiPayeeName,
   gpayNumber: row?.gpay_number ?? row?.gpayNumber ?? DEFAULT_SHOP_PROFILE.gpayNumber,
   upiMessage: row?.upi_message || row?.upiMessage || DEFAULT_SHOP_PROFILE.upiMessage,
+  upiQrMinutes: clampQrMinutes(row?.upi_qr_minutes ?? row?.upiQrMinutes),
+  billType: (row?.bill_type ?? row?.billType) === 'non_gst' ? 'non_gst' : DEFAULT_SHOP_PROFILE.billType,
+  taxMode: (row?.tax_mode ?? row?.taxMode) === 'exclusive' ? 'exclusive' : DEFAULT_SHOP_PROFILE.taxMode,
+  gstRate: clampGstRate(row?.gst_rate ?? row?.gstRate),
+  lowStockAlarm: (row?.low_stock_alarm ?? row?.lowStockAlarm) !== false,
+  alarmSound: (row?.alarm_sound ?? row?.alarmSound) !== false,
 })
 
 /** True when the given profile differs from what this browser has cached. */
@@ -168,6 +207,12 @@ export const applyShopProfile = (profile: Partial<ShopProfile>, cache = true) =>
   BRAND_UPI_PAYEE = (next.upiPayeeName || '').trim() || BRAND_EN
   BRAND_GPAY_NUMBER = (next.gpayNumber || '').trim()
   BRAND_UPI_MESSAGE = next.upiMessage || DEFAULT_UPI_MESSAGE
+  BRAND_UPI_QR_MINUTES = clampQrMinutes(next.upiQrMinutes)
+  BRAND_BILL_TYPE = next.billType === 'non_gst' ? 'non_gst' : 'gst'
+  BRAND_TAX_MODE = next.taxMode === 'exclusive' ? 'exclusive' : 'inclusive'
+  BRAND_GST_RATE = clampGstRate(next.gstRate)
+  BRAND_LOW_STOCK_ALARM = next.lowStockAlarm !== false
+  BRAND_ALARM_SOUND = next.alarmSound !== false
 
   if (cache && typeof window !== 'undefined') {
     try {

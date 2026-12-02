@@ -14,10 +14,12 @@ export interface LowStockAlarmItem {
 interface LowStockAlarmModalProps {
   items: LowStockAlarmItem[]
   onAcknowledge: () => void
+  /** Alarm sound on/off from Store Settings (default on) */
+  soundOn?: boolean
 }
 
-export default function LowStockAlarmModal({ items, onAcknowledge }: LowStockAlarmModalProps) {
-  const [soundEnabled, setSoundEnabled] = useState(true)
+export default function LowStockAlarmModal({ items, onAcknowledge, soundOn = true }: LowStockAlarmModalProps) {
+  const [soundEnabled, setSoundEnabled] = useState(soundOn)
   const audioRef = useRef<HTMLAudioElement | null>(null)
 
   useEffect(() => {

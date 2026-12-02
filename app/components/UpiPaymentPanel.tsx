@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import { MessageCircle, QrCode, Settings } from 'lucide-react';
-import { BRAND_EN, BRAND_GPAY_NUMBER, BRAND_UPI_ID, BRAND_UPI_MESSAGE, BRAND_UPI_PAYEE } from '@/lib/brand';
+import { BRAND_EN, BRAND_GPAY_NUMBER, BRAND_UPI_ID, BRAND_UPI_MESSAGE, BRAND_UPI_PAYEE, BRAND_UPI_QR_MINUTES } from '@/lib/brand';
 import {
   UPI_VIA_OPTIONS,
   buildPayPageLink,
@@ -17,7 +17,6 @@ import {
 } from '@/lib/upi';
 import { whatsappUrl } from '@/lib/whatsapp';
 
-const QR_LIFETIME_SECONDS = 120;
 
 const money = (n: number) => {
   const v = Math.round((Number(n) || 0) * 100) / 100;
@@ -44,6 +43,7 @@ export default function UpiPaymentPanel({
   onUpiViaChange: (v: UpiVia) => void;
   onOpenSettings?: () => void;
 }) {
+  const QR_LIFETIME_SECONDS = BRAND_UPI_QR_MINUTES * 60;
   const upiId = BRAND_UPI_ID;
   const hasUpi = isValidUpiId(upiId);
   const [note, setNote] = useState(newPaymentNote);

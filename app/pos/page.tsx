@@ -113,7 +113,7 @@ import { getCustomerProfile, saveCustomerBirthday } from "@/app/pos/birthdayActi
 import InvoiceModal from "@/app/components/InvoiceModal";
 import PrintSettingsModal from "@/app/components/PrintSettingsModal";
 import { checkCoupon, adjustProductStock } from "@/app/pos/actions";
-import { BRAND_EN, BRAND_SUBTITLE, BRAND_ADDRESS, BRAND_PHONE_DISPLAY, BRAND_LOGO, DEFAULT_SHOP_PROFILE } from "@/lib/brand";
+import { BRAND_EN, BRAND_SUBTITLE, BRAND_ADDRESS, BRAND_PHONE_DISPLAY, BRAND_LOGO, DEFAULT_SHOP_PROFILE, BRAND_BILL_TYPE, BRAND_TAX_MODE, BRAND_GST_RATE, BRAND_LOW_STOCK_ALARM, BRAND_ALARM_SOUND } from "@/lib/brand";
 import { calculateTaxAndTotals, formatINR } from "@/lib/money";
 import { getOrderTotals, calculateOrderTotals, calculateBillTotals } from "@/lib/orderTotals";
 import { ORDER_STATUS } from "@/lib/orderStatus";
@@ -487,7 +487,9 @@ export default function POSBilling() {
   const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; percentage: number; discountAmount: number } | null>(null);
   const [couponValidationMessage, setCouponValidationMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isValidatingCoupon, setIsValidatingCoupon] = useState<boolean>(false);
-  const [alarmDismissed, setAlarmDismissed] = useState<boolean>(false);
+  // Low-stock products already acknowledged; the alarm returns only when a different product runs low.
+  const [ackLowStockIds, setAckLowStockIds] = useState<string[]>([]);
+  const [inventoryStockFilter, setInventoryStockFilter] = useState<"all" | "in" | "low" | "out">("all");
   const [isOnline, setIsOnline] = useState(false);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -1178,7 +1180,19 @@ export default function POSBilling() {
   // A scanner used on another tab asks before jumping to billing.
   useHardwareBarcodeScanner({ enabled: activeTab !== "billing", onScan: handleOffTabScan });
 
+  // Every new bill starts with the GST defaults from Store Settings (staff can still change one bill).
+  const applyBillingDefaults = () => {
+    setApplyGST(BRAND_BILL_TYPE === "gst");
+    setTaxMode(BRAND_TAX_MODE);
+    setGstPercentage(BRAND_GST_RATE);
+  };
+  useEffect(() => {
+    applyBillingDefaults();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const clearOrder = () => {
+    applyBillingDefaults();
     setItems([
       { id: Math.random().toString(), name: "", desc: "", price: 0, qty: 1 },
     ]);
@@ -1543,8 +1557,7 @@ export default function POSBilling() {
     setCouponValidationMessage(null);
   };
 
-  const lowStockItems = useMemo(() => {
-    if (alarmDismissed) return [];
+  const allLowStock = useMemo(() => {
     return catalog
       .filter((p) => typeof p.stockQuantity === 'number' && typeof p.lowStockAlert === 'number' && p.lowStockAlert > 0 && p.stockQuantity <= p.lowStockAlert)
       .map((p) => ({
@@ -1554,7 +1567,13 @@ export default function POSBilling() {
         stock: p.stockQuantity ?? 0,
         alertLimit: p.lowStockAlert ?? 5,
       }));
-  }, [catalog, alarmDismissed]);
+  }, [catalog]);
+
+  // Shown by the alarm: nothing if it is switched off in Settings or every low item was acknowledged.
+  const lowStockItems = useMemo(() => {
+    if (!BRAND_LOW_STOCK_ALARM) return [];
+    return allLowStock.some((p) => !ackLowStockIds.includes(p.id)) ? allLowStock : [];
+  }, [allLowStock, ackLowStockIds]);
 
   // Suggest a GST % from the products currently in the cart (their per-product
   // default rate). Used to pre-fill the changeable GST field when a GST invoice
@@ -1572,7 +1591,7 @@ export default function POSBilling() {
         return catItem.gstRate;
       }
     }
-    return gstPercentage || 18;
+    return gstPercentage || BRAND_GST_RATE || 18;
   };
 
   // Toggle between a GST invoice and a non-GST bill. When switching a GST
@@ -1695,6 +1714,7 @@ export default function POSBilling() {
       const receiptGstAmount = applyGST ? Number(gstAmount) || 0 : 0;
 
       // Reset billing form.
+      applyBillingDefaults();
       setItems([{ id: "1", name: "", desc: "", price: 0, qty: 1 }]);
       setCustomerName("");
       setCustomerPhone("");
@@ -2178,8 +2198,7 @@ export default function POSBilling() {
       setSplitCash(0);
       setSplitGpay(0);
       setPaymentMode("CASH");
-      setApplyGST(false);
-      setGstPercentage(18);
+      applyBillingDefaults();
 
       return mappedOrder;
     } catch (err: any) {
@@ -3286,7 +3305,19 @@ export default function POSBilling() {
   // Inventory-derived data (pure catalog — stock tracking removed).
   const inventoryProducts = catalog.filter((c) => !c.id.startsWith("default-"));
 
+  const stockStatus = (p: { stockQuantity?: number; lowStockAlert?: number }) => {
+    const stock = p.stockQuantity ?? 0;
+    if (stock <= 0) return "out" as const;
+    if ((p.lowStockAlert ?? 0) > 0 && stock <= (p.lowStockAlert ?? 0)) return "low" as const;
+    return "in" as const;
+  };
+  const stockCounts = inventoryProducts.reduce(
+    (acc, p) => ({ ...acc, [stockStatus(p)]: acc[stockStatus(p)] + 1 }),
+    { in: 0, low: 0, out: 0 } as Record<"in" | "low" | "out", number>,
+  );
+
   const filteredInventory = inventoryProducts
+    .filter((p) => inventoryStockFilter === "all" || stockStatus(p) === inventoryStockFilter)
     .filter((p) => {
       if (!inventorySearch.trim()) return true;
       const q = inventorySearch.toLowerCase();
@@ -9089,6 +9120,51 @@ export default function POSBilling() {
               </div>
             </div>
 
+            {inventoryProducts.length > 0 && (
+              <div className="mb-4 space-y-3">
+                {(stockCounts.low > 0 || stockCounts.out > 0) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5">
+                    <p className="text-xs font-bold text-amber-900">
+                      ⚠ Stock alert: {stockCounts.low} product{stockCounts.low === 1 ? "" : "s"} running low
+                      {stockCounts.out > 0 ? `, ${stockCounts.out} out of stock` : ""}.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setInventoryStockFilter(stockCounts.low > 0 ? "low" : "out")}
+                      className="rounded-lg bg-amber-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-amber-700"
+                    >
+                      Show them
+                    </button>
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {([
+                    ["all", "All", inventoryProducts.length],
+                    ["in", "In stock", stockCounts.in],
+                    ["low", "Low", stockCounts.low],
+                    ["out", "Out", stockCounts.out],
+                  ] as const).map(([key, label, n]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setInventoryStockFilter(key)}
+                      className={`rounded-full border px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-colors ${
+                        inventoryStockFilter === key
+                          ? "border-brand bg-brand text-white"
+                          : key === "low" && n > 0
+                            ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                            : key === "out" && n > 0
+                              ? "border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
+                              : "border-black/10 bg-white text-black hover:bg-gray-50"
+                      }`}
+                    >
+                      {label} ({n})
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {inventoryProducts.length === 0 ? (
               <div className="bg-white border border-black/10 rounded-xl p-12 text-center">
                 <div className="w-14 h-14 rounded-full bg-brand/10 flex items-center justify-center mx-auto mb-4">
@@ -9737,7 +9813,8 @@ export default function POSBilling() {
         )}
         <LowStockAlarmModal
           items={lowStockItems}
-          onAcknowledge={() => setAlarmDismissed(true)}
+          onAcknowledge={() => setAckLowStockIds(allLowStock.map((p) => p.id))}
+          soundOn={BRAND_ALARM_SOUND}
         />
         <OverdueTaskAlarmModal
           items={[]}
