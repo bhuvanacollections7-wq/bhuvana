@@ -91,7 +91,7 @@ export const BarcodeSettingsDrawer: React.FC<BarcodeSettingsDrawerProps> = ({
           <div className="absolute inset-0" onClick={onClose} />
           <div className="relative z-10 w-full max-w-sm bg-white h-[100dvh] max-h-[100dvh] shadow-2xl flex flex-col border-l border-gray-200 animate-in slide-in-from-right duration-200">
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[#C9A063]/40 bg-gradient-to-r from-[#A4164E] to-[#5E0B2B] text-white shrink-0">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[#C9A063]/40 bg-gradient-to-r from-brand to-brand-deep text-white shrink-0">
             <h3 className="text-lg font-serif font-semibold tracking-normal text-white">Barcode Settings</h3>
             <button
               type="button"
@@ -121,7 +121,7 @@ export const BarcodeSettingsDrawer: React.FC<BarcodeSettingsDrawerProps> = ({
                     name="printerType"
                     checked={settings.printerType === 'label'}
                     onChange={() => handlePrinterChange('label')}
-                    className="accent-[#A4164E] w-4 h-4 cursor-pointer"
+                    className="accent-brand w-4 h-4 cursor-pointer"
                   />
                   Label Printer (Thermal)
                 </label>
@@ -131,7 +131,7 @@ export const BarcodeSettingsDrawer: React.FC<BarcodeSettingsDrawerProps> = ({
                     name="printerType"
                     checked={settings.printerType === 'regular'}
                     onChange={() => handlePrinterChange('regular')}
-                    className="accent-[#A4164E] w-4 h-4 cursor-pointer"
+                    className="accent-brand w-4 h-4 cursor-pointer"
                   />
                   Regular Printer (A4 Sheet)
                 </label>
@@ -160,13 +160,13 @@ export const BarcodeSettingsDrawer: React.FC<BarcodeSettingsDrawerProps> = ({
                         name="labelSize"
                         checked={settings.selectedSizeId === size.id}
                         onChange={() => handleSizeChange(size.id)}
-                        className="accent-[#A4164E] w-4 h-4 cursor-pointer shrink-0"
+                        className="accent-brand w-4 h-4 cursor-pointer shrink-0"
                       />
                       <span className="truncate">{size.name}</span>
                     </label>
                     {size.isCustom && (
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="text-[9px] font-semibold uppercase tracking-[0.08em] bg-[#A4164E] text-white px-1.5 py-0.5 rounded">
+                        <span className="text-[9px] font-semibold uppercase tracking-[0.08em] bg-brand text-white px-1.5 py-0.5 rounded">
                           Custom
                         </span>
                         <button
@@ -209,7 +209,7 @@ export const BarcodeSettingsDrawer: React.FC<BarcodeSettingsDrawerProps> = ({
                     type="checkbox"
                     checked={settings.showSalePrice}
                     onChange={() => handleFieldToggle('showSalePrice')}
-                    className="accent-[#A4164E] w-4 h-4 rounded cursor-pointer"
+                    className="accent-brand w-4 h-4 rounded cursor-pointer"
                   />
                   Sale Price (₹)
                 </label>
@@ -218,7 +218,7 @@ export const BarcodeSettingsDrawer: React.FC<BarcodeSettingsDrawerProps> = ({
                     type="checkbox"
                     checked={settings.showCompanyName}
                     onChange={() => handleFieldToggle('showCompanyName')}
-                    className="accent-[#A4164E] w-4 h-4 rounded cursor-pointer"
+                    className="accent-brand w-4 h-4 rounded cursor-pointer"
                   />
                   Company Name ({BRAND_EN})
                 </label>
@@ -227,7 +227,7 @@ export const BarcodeSettingsDrawer: React.FC<BarcodeSettingsDrawerProps> = ({
                     type="checkbox"
                     checked={settings.showItemName}
                     onChange={() => handleFieldToggle('showItemName')}
-                    className="accent-[#A4164E] w-4 h-4 rounded cursor-pointer"
+                    className="accent-brand w-4 h-4 rounded cursor-pointer"
                   />
                   Item Name
                 </label>
@@ -236,7 +236,7 @@ export const BarcodeSettingsDrawer: React.FC<BarcodeSettingsDrawerProps> = ({
                     type="checkbox"
                     checked={settings.showDiscount}
                     onChange={() => handleFieldToggle('showDiscount')}
-                    className="accent-[#A4164E] w-4 h-4 rounded cursor-pointer"
+                    className="accent-brand w-4 h-4 rounded cursor-pointer"
                   />
                   Discount / MRP
                 </label>
@@ -249,7 +249,7 @@ export const BarcodeSettingsDrawer: React.FC<BarcodeSettingsDrawerProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="w-full py-2.5 rounded-xl bg-[#A4164E] text-white border border-[#A4164E] font-semibold text-xs uppercase tracking-[0.08em] hover:bg-[#85103E] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md"
+              className="w-full py-2.5 rounded-xl bg-brand text-white border border-brand font-semibold text-xs uppercase tracking-[0.08em] hover:bg-brand-dark transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md"
             >
               <Check size={14} /> Done
             </button>

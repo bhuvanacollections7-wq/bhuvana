@@ -3,17 +3,28 @@
 export type CouponShop = { name: string; phone: string; address: string; instagram: string };
 export type CouponPdfData = { code: string; percentage: number; minOrder: number; expiry: string | null; personal: boolean };
 
-const RUBY = "#A4164E";
-const MAROON = "#5E0B2B";
+const DEFAULT_RUBY = "#A4164E";
+const DEFAULT_MAROON = "#5E0B2B";
 const GOLD = "#C9A063";
-const CREAM = "#FFF7EE";
+const DEFAULT_CREAM = "#FFF7EE";
 
 const fmtDate = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
 const inr = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 0 });
 
 /** Draws the coupon as a vector PDF ticket (210 × 105 mm). `logo` is a JPEG/PNG data URL or null. */
-export function buildCouponPdf(JsPDF: typeof import("jspdf").jsPDF, shop: CouponShop, c: CouponPdfData, customerName: string, logo: string | null) {
+export function buildCouponPdf(
+  JsPDF: typeof import("jspdf").jsPDF,
+  shop: CouponShop,
+  c: CouponPdfData,
+  customerName: string,
+  logo: string | null,
+  palette?: { brand: string; deep: string; tint: string },
+) {
+  // The shop's theme colours (Store Settings); defaults to the logo ruby/maroon/cream.
+  const RUBY = palette?.brand || DEFAULT_RUBY;
+  const MAROON = palette?.deep || DEFAULT_MAROON;
+  const CREAM = palette?.tint || DEFAULT_CREAM;
   const jsPDF = JsPDF;
   const W = 210;
   const H = 105;

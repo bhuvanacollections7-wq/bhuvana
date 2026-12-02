@@ -65,7 +65,7 @@ const buildMessage = (c: CouponItem, name?: string) => {
 };
 
 const inputCls =
-  'w-full rounded-xl border border-transparent bg-[#FFF7EE] px-4 py-3 text-sm font-medium text-black outline-none transition-colors focus:border-[#A4164E] focus:bg-white focus:ring-2 focus:ring-[#A4164E]/20 placeholder:text-gray-400';
+  'w-full rounded-xl border border-transparent bg-brand-tint px-4 py-3 text-sm font-medium text-black outline-none transition-colors focus:border-brand focus:bg-white focus:ring-2 focus:ring-brand/20 placeholder:text-gray-400';
 const labelCls = 'block text-gray-800 font-bold uppercase tracking-wider text-xs mb-1.5';
 
 export default function Coupons() {
@@ -210,7 +210,7 @@ export default function Coupons() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h2 className="flex items-center gap-2.5 text-[26px] font-black text-[#111111] tracking-tight leading-tight">
-            <span className="w-1.5 h-7 rounded-full bg-[#A4164E] flex-shrink-0 inline-block" />
+            <span className="w-1.5 h-7 rounded-full bg-brand flex-shrink-0 inline-block" />
             <span>Coupon Management</span>
           </h2>
           <p className="max-w-2xl text-sm font-medium text-gray-600 leading-snug">
@@ -237,7 +237,7 @@ export default function Coupons() {
           <div key={c.label} className="rounded-2xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
             <div className="flex items-start justify-between">
               <p className="text-xs font-bold uppercase tracking-wider text-gray-800">{c.label}</p>
-              <c.Icon size={18} className="text-[#A4164E]" />
+              <c.Icon size={18} className="text-brand" />
             </div>
             <p className={`mt-2 text-2xl font-black ${c.color}`}>{c.value}</p>
             <p className="text-xs font-medium text-gray-500">{c.sub}</p>
@@ -290,7 +290,7 @@ export default function Coupons() {
                 <button
                   type="button"
                   onClick={generateCouponCode}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg bg-[#A4164E] px-4 py-2 text-xs font-bold text-white shadow-sm hover:brightness-95 active:scale-95"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg bg-brand px-4 py-2 text-xs font-bold text-white shadow-sm hover:brightness-95 active:scale-95"
                 >
                   Generate
                 </button>
@@ -327,18 +327,18 @@ export default function Coupons() {
             role="switch"
             aria-checked={form.sent_only}
             onClick={() => setForm(f => ({ ...f, sent_only: !f.sent_only }))}
-            className="flex w-full items-center justify-between gap-4 rounded-2xl bg-[#FFF7EE] px-4 py-3.5 text-left"
+            className="flex w-full items-center justify-between gap-4 rounded-2xl bg-brand-tint px-4 py-3.5 text-left"
           >
             <span>
               <span className="block text-sm font-bold text-black">Only for customers it&apos;s sent to</span>
               <span className="block text-xs font-medium text-gray-600">Works only for the mobile numbers you send it to from this page.</span>
             </span>
-            <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${form.sent_only ? 'bg-[#A4164E]' : 'bg-gray-300'}`}>
+            <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${form.sent_only ? 'bg-brand' : 'bg-gray-300'}`}>
               <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${form.sent_only ? 'left-[22px]' : 'left-0.5'}`} />
             </span>
           </button>
 
-          <button type="submit" className="w-full rounded-2xl bg-[#A4164E] py-3.5 text-sm font-bold uppercase tracking-wider text-white shadow-md hover:brightness-95 active:scale-[0.99]">
+          <button type="submit" className="w-full rounded-2xl bg-brand py-3.5 text-sm font-bold uppercase tracking-wider text-white shadow-md hover:brightness-95 active:scale-[0.99]">
             {editingCouponId !== null ? 'Update Coupon' : 'Create Coupon'}
           </button>
         </form>
@@ -384,7 +384,7 @@ export default function Coupons() {
                 <div
                   key={c.id}
                   className={`rounded-2xl border p-4 shadow-sm transition-all ${
-                    isEditing ? 'border-[#A4164E] bg-[#FFF7EE] ring-1 ring-[#A4164E]/20' : 'border-gray-200 bg-white'
+                    isEditing ? 'border-brand bg-brand-tint ring-1 ring-brand/20' : 'border-gray-200 bg-white'
                   }`}
                 >
                   <div className="flex flex-wrap items-center gap-2">
@@ -398,7 +398,7 @@ export default function Coupons() {
                     {!isExpired && isExhausted && <span className="rounded-md bg-orange-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-orange-700">Limit reached</span>}
                   </div>
 
-                  <p className="mt-1.5 text-sm font-extrabold text-[#A4164E]">
+                  <p className="mt-1.5 text-sm font-extrabold text-brand">
                     {c.percentage}% OFF
                     {c.min_order_value ? <span className="font-semibold text-gray-700"> · min {inr(c.min_order_value)}</span> : null}
                   </p>
@@ -443,7 +443,7 @@ export default function Coupons() {
                       {c.is_active ? 'Active' : 'Off'}
                     </button>
                     <button onClick={() => startEdit(c)} title="Edit coupon"
-                      className="rounded-xl border border-gray-200 bg-white p-2 text-gray-700 hover:border-[#A4164E] hover:text-[#A4164E]">
+                      className="rounded-xl border border-gray-200 bg-white p-2 text-gray-700 hover:border-brand hover:text-brand">
                       <Edit2 size={15} />
                     </button>
                     <button onClick={() => void handleDelete(c)} title="Delete coupon"

@@ -121,7 +121,7 @@ export default function UpiPaymentPanel({
   const ss = String(secondsLeft % 60).padStart(2, '0');
 
   return (
-    <div className="mt-2 space-y-3 rounded-xl border border-black/10 bg-[#FFF7EE]/60 p-4">
+    <div className="mt-2 space-y-3 rounded-xl border border-black/10 bg-brand-tint/60 p-4">
       <p className="text-xs font-medium text-gray-600">Collect {money(amount)} by UPI, then complete the bill.</p>
 
       <div>
@@ -129,7 +129,7 @@ export default function UpiPaymentPanel({
         <select
           value={upiVia}
           onChange={e => onUpiViaChange(e.target.value as UpiVia)}
-          className="w-full cursor-pointer rounded-lg border border-black/15 bg-white px-3 py-2.5 text-sm font-semibold text-black outline-none focus:border-[#A4164E]"
+          className="w-full cursor-pointer rounded-lg border border-black/15 bg-white px-3 py-2.5 text-sm font-semibold text-black outline-none focus:border-brand"
         >
           {UPI_VIA_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
         </select>
@@ -170,7 +170,7 @@ export default function UpiPaymentPanel({
             <p>Add your shop&apos;s UPI ID in Store Settings to show a scan-to-pay QR here.</p>
             {BRAND_GPAY_NUMBER && <p className="mt-1">Meanwhile the customer can pay to the GPay number <b>{BRAND_GPAY_NUMBER}</b>.</p>}
             {onOpenSettings && (
-              <button type="button" onClick={onOpenSettings} className="mt-1.5 inline-flex items-center gap-1 font-bold text-[#A4164E] hover:underline">
+              <button type="button" onClick={onOpenSettings} className="mt-1.5 inline-flex items-center gap-1 font-bold text-brand hover:underline">
                 <Settings size={12} /> Open Store Settings
               </button>
             )}

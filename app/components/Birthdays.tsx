@@ -82,7 +82,7 @@ const fillTemplate = (tpl: string, name: string, offer: string) =>
     .replace(/\{phone\}/g, BRAND_PHONE_DISPLAY)
     .replace(/\{instagram\}/g, BRAND_INSTAGRAM);
 
-const selectCls = 'w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-black outline-none focus:border-[#A4164E]';
+const selectCls = 'w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-black outline-none focus:border-brand';
 const chip = (on: boolean) =>
   `rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${on ? 'bg-black text-white' : 'bg-gray-100 text-gray-800 hover:bg-gray-200'}`;
 
@@ -269,10 +269,10 @@ export default function Birthdays() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className={`rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wider ${dLeft === 0 ? 'bg-[#A4164E] text-white' : 'bg-gray-100 text-gray-700'}`}>
+          <span className={`rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wider ${dLeft === 0 ? 'bg-brand text-white' : 'bg-gray-100 text-gray-700'}`}>
             {dLeft === 0 ? 'Today' : dLeft === 1 ? 'Tomorrow' : `In ${dLeft} days`}
           </span>
-          <button onClick={() => openModal(c)} title="Edit birthday" className="rounded-lg border border-gray-200 p-2 text-gray-700 hover:border-[#A4164E] hover:text-[#A4164E]"><Pencil size={14} /></button>
+          <button onClick={() => openModal(c)} title="Edit birthday" className="rounded-lg border border-gray-200 p-2 text-gray-700 hover:border-brand hover:text-brand"><Pencil size={14} /></button>
           {send && (
             <button onClick={() => sendOffer(c)} disabled={!currentOffer}
               className="inline-flex items-center gap-1.5 rounded-lg bg-green-500 px-3 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-green-600 disabled:opacity-40">
@@ -292,7 +292,7 @@ export default function Birthdays() {
       {/* HEADER */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FFF7EE] text-[#A4164E]"><Cake size={22} /></span>
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-tint text-brand"><Cake size={22} /></span>
           <div>
             <h2 className="text-[26px] font-black leading-tight tracking-tight text-black">Date of Birth</h2>
             <p className="text-xs font-medium text-gray-600">Customer birthdays &amp; one-tap offer sender</p>
@@ -340,7 +340,7 @@ export default function Birthdays() {
                   return (
                     <button key={d} onClick={() => setPickedDay(picked ? null : { m: calMonth, d })}
                       className={`relative rounded-lg border py-1.5 text-xs font-bold transition-colors ${
-                        picked ? 'border-[#A4164E] bg-[#A4164E] text-white' : isToday ? 'border-gray-400 bg-gray-100' : 'border-gray-200 hover:bg-gray-50'
+                        picked ? 'border-brand bg-brand text-white' : isToday ? 'border-gray-400 bg-gray-100' : 'border-gray-200 hover:bg-gray-50'
                       }`}>
                       {d}
                       {birthdaysByDay.has(d) && <span className={`absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full ${picked ? 'bg-white' : 'bg-red-500'}`} />}
@@ -391,7 +391,7 @@ export default function Birthdays() {
                     <input autoFocus className={selectCls} placeholder="e.g. 15% off on bridal blouses" value={offerEdit.label}
                       onChange={e => setOfferEdit({ ...offerEdit, label: e.target.value })}
                       onKeyDown={e => { if (e.key === 'Enter') void saveOffer(); }} />
-                    <button onClick={() => void saveOffer()} className="rounded-xl bg-[#A4164E] px-4 text-xs font-bold text-white">Save</button>
+                    <button onClick={() => void saveOffer()} className="rounded-xl bg-brand px-4 text-xs font-bold text-white">Save</button>
                     <button onClick={() => setOfferEdit(null)} className="rounded-xl border border-gray-200 px-3 text-gray-600"><X size={16} /></button>
                   </div>
                 ) : (
@@ -401,7 +401,7 @@ export default function Birthdays() {
                       {offers.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
                     </select>
                     <button onClick={() => offerId && setOfferEdit({ id: offerId, label: currentOffer })} disabled={!offerId} title="Edit offer"
-                      className="rounded-xl border border-gray-200 px-3 text-gray-700 hover:border-[#A4164E] disabled:opacity-40"><Pencil size={15} /></button>
+                      className="rounded-xl border border-gray-200 px-3 text-gray-700 hover:border-brand disabled:opacity-40"><Pencil size={15} /></button>
                     <button onClick={() => void removeOffer()} disabled={!offerId} title="Delete offer"
                       className="rounded-xl border border-red-100 px-3 text-red-400 hover:bg-red-50 disabled:opacity-40"><Trash2 size={15} /></button>
                   </div>
@@ -459,7 +459,7 @@ export default function Birthdays() {
             <div className="relative">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input value={noneSearch} onChange={e => setNoneSearch(e.target.value)} placeholder="Search name or number..."
-                className="w-56 rounded-lg border border-gray-200 py-2 pl-8 pr-3 text-xs font-semibold outline-none focus:border-[#A4164E]" />
+                className="w-56 rounded-lg border border-gray-200 py-2 pl-8 pr-3 text-xs font-semibold outline-none focus:border-brand" />
             </div>
           </div>
           <div className="max-h-[36rem] space-y-2 overflow-y-auto">
@@ -474,7 +474,7 @@ export default function Birthdays() {
                       {c.last_purchase ? ` · last ${new Date(c.last_purchase).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}` : ''}
                     </p>
                   </div>
-                  <button onClick={() => openModal(c)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#A4164E]/40 px-3 py-2 text-xs font-bold text-[#A4164E] hover:bg-[#FFF7EE]">
+                  <button onClick={() => openModal(c)} className="inline-flex items-center gap-1.5 rounded-lg border border-brand/40 px-3 py-2 text-xs font-bold text-brand hover:bg-brand-tint">
                     <Cake size={14} /> Add Birthday
                   </button>
                 </div>
@@ -510,7 +510,7 @@ export default function Birthdays() {
                 value={modal.birthDate} onChange={e => setModal({ ...modal, birthDate: e.target.value })} />
             </div>
             {modalError && <p className="text-xs font-bold text-red-600">{modalError}</p>}
-            <button onClick={() => void saveModal()} className="w-full rounded-2xl bg-[#A4164E] py-3 text-sm font-bold uppercase tracking-wider text-white hover:brightness-95">
+            <button onClick={() => void saveModal()} className="w-full rounded-2xl bg-brand py-3 text-sm font-bold uppercase tracking-wider text-white hover:brightness-95">
               Save
             </button>
           </div>

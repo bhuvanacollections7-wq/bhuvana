@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { DEFAULT_SHOP_PROFILE } from "@/lib/brand";
 import CouponView, { type CouponCardData } from "./CouponView";
+import { DEFAULT_CARD_COLOR } from "@/lib/shopTheme";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ async function loadShop() {
     try {
       const { data } = await supabase
         .from("store_settings")
-        .select("name, phone, shop_contact, address, instagram_id")
+        .select("name, phone, shop_contact, address, instagram_id, card_color, logo_url")
         .eq("id", 1)
         .maybeSingle();
       row = data;
@@ -27,6 +28,8 @@ async function loadShop() {
     phone: row?.shop_contact || row?.phone || DEFAULT_SHOP_PROFILE.shopContact,
     address: row?.address || DEFAULT_SHOP_PROFILE.address,
     instagram: String(row?.instagram_id || DEFAULT_SHOP_PROFILE.instagramId).replace(/^@+/, ""),
+    color: String(row?.card_color || DEFAULT_CARD_COLOR),
+    logo: String(row?.logo_url || DEFAULT_SHOP_PROFILE.logoUrl),
   };
 }
 
@@ -64,7 +67,7 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
     title,
     description: coupon ? `Your exclusive coupon ${coupon.code} from ${shop.name}` : undefined,
     robots: { index: false },
-    openGraph: { title, images: ["/icon.png"] },
+    openGraph: { title, images: [shop.logo.startsWith("data:") ? "/icon.png" : shop.logo] },
   };
 }
 

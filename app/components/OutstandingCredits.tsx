@@ -366,10 +366,10 @@ export default function OutstandingCredits({
       value: formatCurrency(totalOutstanding),
       subtext: `${allOutstanding.length} Pending Credit Bills`,
       icon: IndianRupee,
-      textColor: "text-[#A4164E]",
-      bgColor: "bg-[#FBEFE6]/70",
-      borderColor: "border-[#A4164E]/20",
-      iconBg: "bg-[#A4164E]/10 text-[#A4164E]",
+      textColor: "text-brand",
+      bgColor: "bg-brand-soft/70",
+      borderColor: "border-brand/20",
+      iconBg: "bg-brand/10 text-brand",
     },
     {
       label: "TOTAL CREDIT BILLED",
@@ -416,7 +416,7 @@ export default function OutstandingCredits({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="flex items-center gap-2.5 text-[26px] font-black text-[#111111] tracking-tight leading-tight">
-            <span className="w-1.5 h-7 rounded-full bg-[#A4164E] flex-shrink-0 inline-block" />
+            <span className="w-1.5 h-7 rounded-full bg-brand flex-shrink-0 inline-block" />
             <span>Outstanding Credits</span>
           </h2>
           <p className="text-sm font-medium text-gray-500 leading-snug mt-1">
@@ -426,7 +426,7 @@ export default function OutstandingCredits({
         {onOrdersUpdated && (
           <button
             onClick={() => onOrdersUpdated()}
-            className="self-start sm:self-auto text-xs font-bold text-[#A4164E] hover:text-white bg-[#A4164E]/10 hover:bg-[#A4164E] border border-[#A4164E]/30 px-3 py-2 rounded-xl transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-xs"
+            className="self-start sm:self-auto text-xs font-bold text-brand hover:text-white bg-brand/10 hover:bg-brand border border-brand/30 px-3 py-2 rounded-xl transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-xs"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Refresh Credits
           </button>
@@ -472,15 +472,15 @@ export default function OutstandingCredits({
               type="button"
               onClick={() => setActiveTab("outstanding")}
               className={`pb-2 text-sm font-black tracking-wider uppercase transition-all relative cursor-pointer ${
-                activeTab === "outstanding" ? "text-[#A4164E]" : "text-gray-400 hover:text-gray-700"
+                activeTab === "outstanding" ? "text-brand" : "text-gray-400 hover:text-gray-700"
               }`}
             >
               <span>OUTSTANDING</span>
-              <span className="ml-1.5 px-2 py-0.5 rounded-full text-xs font-bold bg-[#A4164E]/10 text-[#A4164E]">
+              <span className="ml-1.5 px-2 py-0.5 rounded-full text-xs font-bold bg-brand/10 text-brand">
                 {filteredOutstanding.length}
               </span>
               {activeTab === "outstanding" && (
-                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#A4164E] rounded-full" />
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand rounded-full" />
               )}
             </button>
 
@@ -488,7 +488,7 @@ export default function OutstandingCredits({
               type="button"
               onClick={() => setActiveTab("history")}
               className={`pb-2 text-sm font-black tracking-wider uppercase transition-all relative cursor-pointer ${
-                activeTab === "history" ? "text-[#A4164E]" : "text-gray-400 hover:text-gray-700"
+                activeTab === "history" ? "text-brand" : "text-gray-400 hover:text-gray-700"
               }`}
             >
               <span>HISTORY</span>
@@ -496,7 +496,7 @@ export default function OutstandingCredits({
                 {filteredHistory.length}
               </span>
               {activeTab === "history" && (
-                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#A4164E] rounded-full" />
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand rounded-full" />
               )}
             </button>
           </div>
@@ -509,7 +509,7 @@ export default function OutstandingCredits({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search invoice #, customer name, phone..."
-              className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50/50 text-xs font-semibold text-gray-900 focus:bg-white focus:border-[#A4164E] focus:ring-1 focus:ring-[#A4164E] focus:outline-none transition-all"
+              className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50/50 text-xs font-semibold text-gray-900 focus:bg-white focus:border-brand focus:ring-1 focus:ring-brand focus:outline-none transition-all"
             />
           </div>
         </div>
@@ -523,7 +523,7 @@ export default function OutstandingCredits({
             {(fromDate || toDate || datePreset !== "all") && (
               <button
                 onClick={() => applyDatePreset("all")}
-                className="text-[10px] font-bold text-[#A4164E] hover:underline cursor-pointer"
+                className="text-[10px] font-bold text-brand hover:underline cursor-pointer"
               >
                 Clear Filters
               </button>
@@ -546,7 +546,7 @@ export default function OutstandingCredits({
                 onClick={() => applyDatePreset(val)}
                 className={`text-xs font-bold px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                   datePreset === val
-                    ? "bg-[#A4164E] text-white shadow-xs"
+                    ? "bg-brand text-white shadow-xs"
                     : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                 }`}
               >
@@ -564,7 +564,7 @@ export default function OutstandingCredits({
                     setFromDate(e.target.value);
                     setDatePreset("custom");
                   }}
-                  className="h-8 px-2.5 text-xs font-semibold rounded-lg border border-gray-200 bg-white focus:border-[#A4164E] focus:outline-none"
+                  className="h-8 px-2.5 text-xs font-semibold rounded-lg border border-gray-200 bg-white focus:border-brand focus:outline-none"
                 />
               </div>
               <div className="flex items-center gap-1.5">
@@ -576,7 +576,7 @@ export default function OutstandingCredits({
                     setToDate(e.target.value);
                     setDatePreset("custom");
                   }}
-                  className="h-8 px-2.5 text-xs font-semibold rounded-lg border border-gray-200 bg-white focus:border-[#A4164E] focus:outline-none"
+                  className="h-8 px-2.5 text-xs font-semibold rounded-lg border border-gray-200 bg-white focus:border-brand focus:outline-none"
                 />
               </div>
             </div>
@@ -614,7 +614,7 @@ export default function OutstandingCredits({
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="font-black text-gray-900 text-sm">{order.customer_name}</p>
-                          <p className="text-xs font-mono font-bold text-[#A4164E] mt-0.5">
+                          <p className="text-xs font-mono font-bold text-brand mt-0.5">
                             {order.invoice_number || order.invoice_no || order.invoiceNo || order.order_id || `#INV-${String(order.id).slice(0, 8).toUpperCase()}`} • {order.customer_phone || "No phone"}
                           </p>
                         </div>
@@ -698,7 +698,7 @@ export default function OutstandingCredits({
                           type="button"
                           onClick={() => void handleMarkAsPaid(order)}
                           disabled={Boolean(settlingId && (settlingId === order.id || settlingId === order.invoiceNo || settlingId === order.invoice_no))}
-                          className="bg-[#A4164E] hover:bg-[#d4008a] text-white font-bold px-3 py-1.5 rounded-lg transition-colors text-xs shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+                          className="bg-brand hover:bg-[#d4008a] text-white font-bold px-3 py-1.5 rounded-lg transition-colors text-xs shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>{settlingId && (settlingId === order.id || settlingId === order.invoiceNo || settlingId === order.invoice_no) ? "Saving..." : "Mark as Paid"}</span>
@@ -728,7 +728,7 @@ export default function OutstandingCredits({
                       const isDueToday = order.daysOverdue === 0;
 
                       return (
-                        <tr key={order.id} className="hover:bg-[#FBEFE6]/20 transition-colors">
+                        <tr key={order.id} className="hover:bg-brand-soft/20 transition-colors">
                           <td className="p-3.5 font-mono font-bold text-gray-800">
                             {order.invoice_number || order.invoice_no || order.invoiceNo || order.order_id || `#INV-${String(order.id).slice(0, 8).toUpperCase()}`}
                           </td>
@@ -751,7 +751,7 @@ export default function OutstandingCredits({
                                     ? "bg-rose-50 text-rose-700 border-rose-300"
                                     : isDueToday
                                     ? "bg-amber-50 text-amber-800 border-amber-300"
-                                    : "bg-gray-50 text-gray-700 border-gray-200 focus:border-[#A4164E]"
+                                    : "bg-gray-50 text-gray-700 border-gray-200 focus:border-brand"
                                 }`}
                               />
                               {(isOverdue || isDueToday) && (
@@ -816,7 +816,7 @@ export default function OutstandingCredits({
                                 type="button"
                                 onClick={() => void handleMarkAsPaid(order)}
                                 disabled={Boolean(settlingId && (settlingId === order.id || settlingId === order.invoiceNo || settlingId === order.invoice_no))}
-                                className="ml-1 bg-[#A4164E] hover:bg-[#d4008a] text-white font-bold px-3 py-1.5 rounded-lg transition-colors text-xs shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                className="ml-1 bg-brand hover:bg-[#d4008a] text-white font-bold px-3 py-1.5 rounded-lg transition-colors text-xs shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5" />
                                 <span>{settlingId && (settlingId === order.id || settlingId === order.invoiceNo || settlingId === order.invoice_no) ? "Saving..." : "Mark as Paid"}</span>
@@ -838,7 +838,7 @@ export default function OutstandingCredits({
       {activeTab === "history" && (
         <div className="bg-white border border-black/10 rounded-2xl overflow-hidden shadow-sm">
           <div className="flex items-center gap-2 px-5 py-4 border-b border-gray-100 bg-gray-50/50">
-            <History className="w-4 h-4 text-[#A4164E]" />
+            <History className="w-4 h-4 text-brand" />
             <div>
               <h3 className="text-xs font-black text-gray-900 uppercase tracking-wider">Credit Settlement History</h3>
               <p className="text-[11px] font-medium text-gray-400">All credit bills that have been marked as settled & paid</p>

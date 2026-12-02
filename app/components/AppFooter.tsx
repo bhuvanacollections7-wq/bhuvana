@@ -17,7 +17,7 @@ export default function AppFooter({ className = "" }: { className?: string }) {
           href="https://www.cenexasystems.com/"
           target="_blank"
           rel="noopener noreferrer"
-          className="font-semibold text-[#A4164E] hover:underline"
+          className="font-semibold text-brand hover:underline"
         >
           Cenexa Systems
         </a>

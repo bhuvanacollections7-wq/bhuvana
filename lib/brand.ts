@@ -44,7 +44,7 @@ Please share the payment screenshot once done. 🙏`
 export const DEFAULT_SHOP_PROFILE: ShopProfile = {
   name: 'Bhuvana Bridal and Covering',
   ownerName: '',
-  businessType: '',
+  businessType: 'Bridal Wear & Covering',
   phone: '63839 50458',
   shopContact: '63839 50458',
   email: 'bhuvanabridalandcovering@gmail.com',
@@ -52,7 +52,7 @@ export const DEFAULT_SHOP_PROFILE: ShopProfile = {
   instagramId: 'bhuvana_bridal_covering',
   logoUrl: '/logo.png',
   upiId: '',
-  upiPayeeName: '',
+  upiPayeeName: 'Bhuvana Bridal and Covering',
   gpayNumber: '63839 50458',
   upiMessage: DEFAULT_UPI_MESSAGE,
 }

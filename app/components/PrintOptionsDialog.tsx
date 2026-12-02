@@ -13,7 +13,7 @@ interface Props {
 
 const OPTION =
   "py-2 rounded-lg border-2 font-bold text-xs transition-all cursor-pointer";
-const on = "border-[#A4164E] bg-[#A4164E]/5 text-[#A4164E]";
+const on = "border-brand bg-brand/5 text-brand";
 const off = "border-neutral-200 hover:border-neutral-300 text-neutral-600";
 
 /** Same "Print Settings" dialog as the invoice print: Thermal Roll (58/80 mm) or Sheet (A4/A5). */
@@ -101,7 +101,7 @@ export default function PrintOptionsDialog({ open, onClose, onConfirm }: Props) 
               saveStoredPrintPrefs(prefs);
               onConfirm(prefs);
             }}
-            className="px-6 py-3 rounded-xl bg-[#A4164E] hover:bg-[#85103E] text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-md cursor-pointer"
+            className="px-6 py-3 rounded-xl bg-brand hover:bg-brand-dark text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-md cursor-pointer"
           >
             <Printer className="w-4 h-4" /> Print Now
           </button>

@@ -4,6 +4,7 @@ import "./globals.css";
 import PWAHandler from "./components/PWAHandler";
 import ShopProfileSync from "./components/ShopProfileSync";
 import { ToastHost } from "@/lib/toast";
+import { THEME_BOOT_SCRIPT } from "@/lib/shopTheme";
 
 const poppins = Poppins({
   variable: "--font-poppins",
@@ -54,13 +55,15 @@ export default function RootLayout({
       className={`${poppins.variable} ${playfair.variable} h-full antialiased`}
     >
       <head>
+        {/* Apply the shop's chosen colour theme before first paint (no flash of the default). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         <link rel="manifest" href="/manifest.json" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="Bhuvana Bridal and Covering" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
       </head>
-      <body className="min-h-full flex flex-col bg-[#FFF7EE] text-[#111111]">
+      <body className="min-h-full flex flex-col bg-brand-tint text-[#111111]">
         <div id="print-root" />
         {children}
         <PWAHandler />

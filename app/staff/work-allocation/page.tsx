@@ -1,6 +1,7 @@
 import WorkAllocation from "@/app/components/WorkAllocation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import ShopLogo from "@/app/components/ShopLogo";
 
 export const metadata = {
   title: "Staff Work Allocation • Bhuvana Bridal and Covering",
@@ -11,12 +12,10 @@ export default function StaffWorkAllocationPage() {
   return (
     <div className="min-h-screen bg-white">
       {/* Top Header */}
-      <header className="bg-[#A4164E] text-white px-6 py-4 flex items-center justify-between shadow-md">
+      <header className="bg-brand text-white px-6 py-4 flex items-center justify-between shadow-md">
         <div className="flex items-center gap-3">
-          <img
-            src="/logo.png"
-            alt="Bhuvana Bridal and Covering"
-            className="w-11 h-11 rounded-xl bg-[#FFF7EE] object-contain p-1 flex-shrink-0 ring-2 ring-white/70"
+          <ShopLogo
+            className="w-11 h-11 rounded-xl bg-brand-tint object-contain p-1 flex-shrink-0 ring-2 ring-white/70"
           />
           <div>
             <h1 className="text-base font-black tracking-tight leading-tight">BHUVANA BRIDAL AND COVERING</h1>

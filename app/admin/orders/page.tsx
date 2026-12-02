@@ -291,21 +291,21 @@ export default function AdminOrdersPage() {
   const avgBillValue = totalOrdersCount > 0 ? totalRevenue / totalOrdersCount : 0;
 
   return (
-    <div className="min-h-screen bg-[#FFF7EE] text-[#111111] font-sans p-4 sm:p-8">
+    <div className="min-h-screen bg-brand-tint text-[#111111] font-sans p-4 sm:p-8">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-[#A4164E]/20 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-brand/20 shadow-xs">
           <div>
             <div className="flex items-center gap-2 mb-1">
               <Link
                 href="/pos"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-500 hover:text-[#A4164E] transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-500 hover:text-brand transition-colors"
               >
                 <ArrowLeft className="w-3.5 h-3.5" /> Back to POS Control Panel
               </Link>
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
-              <History className="w-6 h-6 text-[#A4164E]" />
+              <History className="w-6 h-6 text-brand" />
               {BRAND_EN} — Order History
             </h1>
             <p className="text-xs text-gray-500 mt-0.5 font-medium">
@@ -338,7 +338,7 @@ export default function AdminOrdersPage() {
             </Link>
             <Link
               href="/admin/analytics"
-              className="px-3.5 py-2 bg-[#A4164E] hover:bg-[#D4008A] text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
+              className="px-3.5 py-2 bg-brand hover:bg-[#D4008A] text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
             >
               Analytics
             </Link>
@@ -361,14 +361,14 @@ export default function AdminOrdersPage() {
                   <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">
                     Total Realized Sales
                   </p>
-                  <p className="text-xl font-black text-[#A4164E] mt-1 font-mono">
+                  <p className="text-xl font-black text-brand mt-1 font-mono">
                     ₹{formatINR(totalRevenue)}
                   </p>
                   <p className="text-[10px] text-gray-400 mt-0.5">
                     Across {totalOrdersCount} completed bills
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-xl bg-[#FBEFE6] flex items-center justify-center text-[#A4164E]">
+                <div className="w-10 h-10 rounded-xl bg-brand-soft flex items-center justify-center text-brand">
                   <TrendingUp className="w-5 h-5" />
                 </div>
               </div>
@@ -436,7 +436,7 @@ export default function AdminOrdersPage() {
               placeholder="Search by invoice ID, customer name, or phone..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-xs border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#A4164E]/20 focus:border-[#A4164E]"
+              className="w-full pl-9 pr-4 py-2 text-xs border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
             />
           </div>
 
@@ -504,7 +504,7 @@ export default function AdminOrdersPage() {
                         <p className="text-xs text-gray-500 max-w-sm">{fetchError}</p>
                         <button
                           onClick={() => fetchOrders()}
-                          className="px-4 py-2 bg-[#A4164E] text-white text-xs font-bold rounded-xl hover:bg-[#D4008A] transition-colors cursor-pointer"
+                          className="px-4 py-2 bg-brand text-white text-xs font-bold rounded-xl hover:bg-[#D4008A] transition-colors cursor-pointer"
                         >
                           Retry
                         </button>
@@ -587,7 +587,7 @@ export default function AdminOrdersPage() {
                             <Link
                               href={`/invoice/${o.id}`}
                               title="View Tax Invoice"
-                              className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#FBEFE6] hover:bg-[#F6E2D3] text-[#A4164E] text-xs font-bold rounded-lg transition-colors"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 bg-brand-soft hover:bg-[#F6E2D3] text-brand text-xs font-bold rounded-lg transition-colors"
                             >
                               <FileText className="w-3.5 h-3.5" /> Invoice
                             </Link>
@@ -614,7 +614,7 @@ export default function AdminOrdersPage() {
                 <div className="flex gap-2">
                   <button
                     onClick={() => setVisibleCount((v) => v + PAGE)}
-                    className="px-4 py-2 rounded-lg bg-[#A4164E] hover:bg-[#85103E] text-white text-[11px] font-black uppercase tracking-wider cursor-pointer"
+                    className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-dark text-white text-[11px] font-black uppercase tracking-wider cursor-pointer"
                   >
                     Show {PAGE} more
                   </button>

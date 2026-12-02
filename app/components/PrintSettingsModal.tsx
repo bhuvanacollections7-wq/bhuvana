@@ -207,7 +207,7 @@ export default function PrintSettingsModal({
                     }
                     className={`flex flex-col items-center p-3 rounded-xl border-2 transition-all cursor-pointer ${
                       printPrefs.paper === "thermal"
-                        ? "border-[#A4164E] bg-[#A4164E]/5 text-[#A4164E]"
+                        ? "border-brand bg-brand/5 text-brand"
                         : "border-neutral-200 hover:border-neutral-300 text-neutral-600"
                     }`}
                   >
@@ -227,7 +227,7 @@ export default function PrintSettingsModal({
                     }
                     className={`flex flex-col items-center p-3 rounded-xl border-2 transition-all cursor-pointer ${
                       printPrefs.paper === "a4"
-                        ? "border-[#A4164E] bg-[#A4164E]/5 text-[#A4164E]"
+                        ? "border-brand bg-brand/5 text-brand"
                         : "border-neutral-200 hover:border-neutral-300 text-neutral-600"
                     }`}
                   >
@@ -251,7 +251,7 @@ export default function PrintSettingsModal({
                         }
                         className={`py-2 rounded-lg border-2 font-bold text-xs transition-all cursor-pointer ${
                           printPrefs.size === "58"
-                            ? "border-[#A4164E] bg-[#A4164E]/5 text-[#A4164E]"
+                            ? "border-brand bg-brand/5 text-brand"
                             : "border-neutral-200 hover:border-neutral-300 text-neutral-600"
                         }`}
                       >
@@ -264,7 +264,7 @@ export default function PrintSettingsModal({
                         }
                         className={`py-2 rounded-lg border-2 font-bold text-xs transition-all cursor-pointer ${
                           printPrefs.size === "80"
-                            ? "border-[#A4164E] bg-[#A4164E]/5 text-[#A4164E]"
+                            ? "border-brand bg-brand/5 text-brand"
                             : "border-neutral-200 hover:border-neutral-300 text-neutral-600"
                         }`}
                       >
@@ -280,7 +280,7 @@ export default function PrintSettingsModal({
                         }
                         className={`py-2 rounded-lg border-2 font-bold text-xs transition-all cursor-pointer ${
                           printPrefs.size === "a4"
-                            ? "border-[#A4164E] bg-[#A4164E]/5 text-[#A4164E]"
+                            ? "border-brand bg-brand/5 text-brand"
                             : "border-neutral-200 hover:border-neutral-300 text-neutral-600"
                         }`}
                       >
@@ -293,7 +293,7 @@ export default function PrintSettingsModal({
                         }
                         className={`py-2 rounded-lg border-2 font-bold text-xs transition-all cursor-pointer ${
                           printPrefs.size === "a5"
-                            ? "border-[#A4164E] bg-[#A4164E]/5 text-[#A4164E]"
+                            ? "border-brand bg-brand/5 text-brand"
                             : "border-neutral-200 hover:border-neutral-300 text-neutral-600"
                         }`}
                       >
@@ -318,7 +318,7 @@ export default function PrintSettingsModal({
                 type="button"
                 onClick={handlePrintNow}
                 disabled={isPrinting || !order}
-                className="px-6 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider bg-[#A4164E] hover:bg-[#D4008A] text-white shadow-md transition-all cursor-pointer flex items-center gap-2 disabled:opacity-50"
+                className="px-6 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider bg-brand hover:bg-[#D4008A] text-white shadow-md transition-all cursor-pointer flex items-center gap-2 disabled:opacity-50"
               >
                 <Printer className="w-4 h-4" />
                 {isPrinting ? "Preparing..." : "Print Now"}

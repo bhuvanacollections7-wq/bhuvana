@@ -8,9 +8,17 @@
   --shop-deep-rgb: 164 22 78;
   --shop-on-card: #FFFFFF;
 
-  --primary: #A4164E;
-  --secondary: #A4164E;
-  --tertiary: #FBEFE6;
+  --primary: var(--brand);
+  --secondary: var(--brand);
+  --tertiary: var(--brand-soft);
+
+  /* Shop theme (Store Settings > Colour Theme). Defaults = ruby/cream from the logo;
+     lib/shopTheme.ts overwrites these when another colour is chosen. Gold stays fixed. */
+  --brand: #A4164E;
+  --brand-dark: #85103E;
+  --brand-deep: #5E0B2B;
+  --brand-tint: #FFF7EE;
+  --brand-soft: #FBEFE6;
 }
 
 body {
@@ -29,11 +37,11 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #A4164E;
+  background: var(--brand);
   border-radius: 10px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #85103E;
+  background: var(--brand-dark);
 }
 
 .hide-scrollbar::-webkit-scrollbar {
@@ -65,7 +73,7 @@ body {
 }
 .minimal-input:focus {
   outline: none;
-  border-bottom-color: #A4164E;
+  border-bottom-color: var(--brand);
 }
 
 /* Hide number input spin buttons */
@@ -79,13 +87,15 @@ input[type="number"] {
 }
 
 @theme inline {
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-tint: var(--brand-tint);
+  --color-brand-soft: var(--brand-soft);
   --font-serif: var(--font-display), Georgia, "Times New Roman", serif;
 }
 
 @theme {
-  --color-primary: #A4164E;
-  --color-secondary: #A4164E;
-  --color-tertiary: #FBEFE6;
   --animate-float: float 3s ease-in-out infinite;
   --animate-swing: swing 2.5s ease-in-out infinite;
   --animate-pop: pop 2s ease-in-out infinite;

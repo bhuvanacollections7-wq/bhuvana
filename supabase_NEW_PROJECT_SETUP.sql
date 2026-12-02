@@ -504,7 +504,7 @@ VALUES
   (1,
    'Bhuvana Bridal and Covering',
    '',
-   '',
+   'Bridal Wear & Covering',
    '63839 50458',
    '63839 50458',
    'bhuvanabridalandcovering@gmail.com',
@@ -643,3 +643,9 @@ ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS upi_id          TEXT;
 ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS upi_payee_name  TEXT;
 ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS gpay_number     TEXT;
 ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS upi_message     TEXT;
+
+-- Fill UPI payee and GPay number for the starter shop profile.
+UPDATE public.store_settings
+   SET upi_payee_name = COALESCE(NULLIF(upi_payee_name, ''), name),
+       gpay_number    = COALESCE(NULLIF(gpay_number, ''), shop_contact)
+ WHERE id = 1;

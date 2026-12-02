@@ -17,6 +17,7 @@ import {
 } from 'recharts';
 import { ChevronDown, Sparkles } from 'lucide-react';
 import { formatCurrency, toNumber } from '@/lib/retail';
+import { resolveCardColorHex } from '@/lib/shopTheme';
 
 export type MonthlyPoint = { month: string; revenue: number };
 export type ChannelPoint = { name: string; value: number; color: string };
@@ -54,7 +55,7 @@ function TooltipCard({
 
   return (
     <div className="rounded-xl border border-shopSoft bg-white/95 px-3.5 py-2 shadow-lg backdrop-blur-sm">
-      <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#A4164E]">{String(label || '')}</p>
+      <p className="text-[10px] font-black uppercase tracking-[0.2em] text-brand">{String(label || '')}</p>
       <p className="mt-1 text-sm font-black text-[#111111]">{value}</p>
     </div>
   );
@@ -63,6 +64,7 @@ function TooltipCard({
 const chartAxis = { fill: '#6B7280', fontSize: 11 };
 
 export default function CompactAnalytics({ analytics }: CompactAnalyticsProps) {
+  const brandColor = resolveCardColorHex();
   return (
     <section className="space-y-4">
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
@@ -73,8 +75,8 @@ export default function CompactAnalytics({ analytics }: CompactAnalyticsProps) {
               <h3 className="text-base font-black text-[#111111]">Revenue Trend</h3>
               <p className="text-xs text-gray-500 mt-0.5">Completed revenue over time</p>
             </div>
-            <div className="inline-flex items-center gap-1 rounded-full bg-[#FFF7EE] border border-[#A4164E]/20 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-[#A4164E]">
-              <Sparkles size={12} className="text-[#A4164E]" /> Shop Analytics
+            <div className="inline-flex items-center gap-1 rounded-full bg-brand-tint border border-brand/20 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-brand">
+              <Sparkles size={12} className="text-brand" /> Shop Analytics
             </div>
           </div>
           <div className="h-56">
@@ -87,9 +89,9 @@ export default function CompactAnalytics({ analytics }: CompactAnalyticsProps) {
                 <Line
                   type="monotone"
                   dataKey="revenue"
-                  stroke="#A4164E"
+                  stroke={brandColor}
                   strokeWidth={2.5}
-                  dot={{ r: 3, fill: '#A4164E' }}
+                  dot={{ r: 3, fill: brandColor }}
                   activeDot={{ r: 5 }}
                 />
               </LineChart>
@@ -141,7 +143,7 @@ export default function CompactAnalytics({ analytics }: CompactAnalyticsProps) {
       <details className="group rounded-2xl border border-gray-200 bg-white px-5 py-4 shadow-sm" open>
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-black text-[#111111]">
           <span>Detailed Breakdown (Categories & Weekly Trends)</span>
-          <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[#A4164E] group-open:text-gray-700">
+          <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-brand group-open:text-gray-700">
             Insights <ChevronDown size={14} className="transition-transform group-open:rotate-180" />
           </span>
         </summary>
@@ -162,7 +164,7 @@ export default function CompactAnalytics({ analytics }: CompactAnalyticsProps) {
                     width={110}
                   />
                   <Tooltip content={<TooltipCard />} />
-                  <Bar dataKey="qty" fill="#A4164E" radius={[0, 6, 6, 0]} barSize={14} />
+                  <Bar dataKey="qty" fill={brandColor} radius={[0, 6, 6, 0]} barSize={14} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
