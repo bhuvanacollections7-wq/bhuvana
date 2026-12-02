@@ -428,38 +428,21 @@ export default function StoreSettings() {
           </div>
         </div>
 
-        {/* CONTACT DETAILS */}
+        {/* CONTACT & ADDRESS */}
         <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-          <SectionTitle icon={<Phone size={18} />} title="Contact Details" hint="Phone, email and Instagram shown on bills and messages" />
+          <SectionTitle icon={<Phone size={18} />} title="Contact & Address" hint="Shown on bills, receipts, coupons and WhatsApp messages" />
           <div className="space-y-4">
-            <Field label="Primary Phone Number" error={errors.phone}>
-              <input
-                type="tel"
-                className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-medium text-black outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/25"
-                value={form.phone}
-                onChange={e => set('phone', e.target.value)}
-                placeholder="63839 50458"
-              />
-            </Field>
-
-            <Field label="Secondary / Shop Contact Number">
-              <input
-                type="tel"
-                className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-medium text-black outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/25"
-                value={form.shopContact}
-                onChange={e => set('shopContact', e.target.value)}
-                placeholder="63839 50458"
-              />
-            </Field>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Primary Phone" error={errors.phone}>
+                <input type="tel" className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-medium text-black outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/25" value={form.phone} onChange={e => set('phone', e.target.value)} placeholder="63839 50458" />
+              </Field>
+              <Field label="Shop Contact Number">
+                <input type="tel" className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-medium text-black outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/25" value={form.shopContact} onChange={e => set('shopContact', e.target.value)} placeholder="63839 50458" />
+              </Field>
+            </div>
 
             <Field label="Email Address" error={errors.email}>
-              <input
-                type="email"
-                className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-medium text-black outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/25"
-                value={form.email}
-                onChange={e => set('email', e.target.value)}
-                placeholder="bhuvanabridalandcovering@gmail.com"
-              />
+              <input type="email" className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-medium text-black outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/25" value={form.email} onChange={e => set('email', e.target.value)} placeholder="bhuvanabridalandcovering@gmail.com" />
             </Field>
 
             <Field label="Instagram ID">
@@ -467,40 +450,18 @@ export default function StoreSettings() {
                 <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400">
                   <AtSign size={16} />
                 </span>
-                <input
-                  className="w-full pl-9 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-medium text-black outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/25"
-                  value={form.instagramId}
-                  onChange={e => set('instagramId', e.target.value)}
-                  placeholder="bhuvana_bridal_covering"
-                />
+                <input className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-9 pr-24 text-sm font-medium text-black outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/25" value={form.instagramId} onChange={e => set('instagramId', e.target.value)} placeholder="bhuvana_bridal_covering" />
+                {form.instagramId.trim() && (
+                  <a href={instagramLink} target="_blank" rel="noreferrer" className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-brand hover:underline">
+                    Open ↗
+                  </a>
+                )}
               </div>
             </Field>
 
-            {form.instagramId.trim() && (
-              <a
-                href={instagramLink}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-brand hover:underline"
-              >
-                <span>Visit Instagram Profile: {instagramLink}</span>
-              </a>
-            )}
-          </div>
-        </div>
-
-        {/* SHOP ADDRESS */}
-        <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm xl:col-span-2">
-          <SectionTitle icon={<MapPin size={18} />} title="Shop Address" hint="Printed on invoices, receipts, coupons and WhatsApp messages" />
-          <div className="space-y-4">
             <Field label="Shop Address" error={errors.address}>
-              <textarea
-                rows={2}
-                className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-medium text-black outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/25"
-                value={form.address}
-                onChange={e => set('address', e.target.value)}
-                placeholder="Ground floor, No. 8/24, Indhira Gandhi Road, Pallavaram"
-              />
+              <textarea rows={2} className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-medium text-black outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/25" value={form.address} onChange={e => set('address', e.target.value)}
+                placeholder="Ground floor, No. 8/24, Indhira Gandhi Road, Pallavaram" />
             </Field>
           </div>
         </div>
@@ -693,10 +654,10 @@ export default function StoreSettings() {
                 <p>3. <b>Pay the GPay number</b> directly, if you add one.</p>
               </div>
             </div>
-            <div>
+            <div className="flex flex-col">
               <span className="block text-xs font-bold uppercase tracking-wider text-gray-800">Preview</span>
               <p className="mb-2 text-[11px] text-gray-500">How the counter QR will look at billing (a test amount of ₹100).</p>
-              <UpiQrCard upiId={form.upiId} payee={form.upiPayeeName || form.name} gpayNumber={form.gpayNumber} amount={100} minutes={Number(form.upiQrMinutes) || 2} />
+              <UpiQrCard className="flex-1" upiId={form.upiId} payee={form.upiPayeeName || form.name} gpayNumber={form.gpayNumber} amount={100} minutes={Number(form.upiQrMinutes) || 2} />
             </div>
           </div>
         </div>

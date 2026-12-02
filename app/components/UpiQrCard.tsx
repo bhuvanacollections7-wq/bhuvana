@@ -19,12 +19,14 @@ export default function UpiQrCard({
   gpayNumber,
   amount,
   minutes,
+  className = "",
 }: {
   upiId: string;
   payee: string;
   gpayNumber: string;
   amount: number;
   minutes: number;
+  className?: string;
 }) {
   const lifetime = Math.max(1, Math.min(60, Math.round(minutes) || 2)) * 60;
   const [note, setNote] = useState(newPaymentNote);
@@ -61,14 +63,14 @@ export default function UpiQrCard({
 
   if (!valid) {
     return (
-      <div className="flex min-h-[260px] items-center justify-center rounded-2xl border border-dashed border-brand/30 bg-brand-tint p-6 text-center text-xs font-semibold text-gray-500">
+      <div className={`flex min-h-[260px] items-center justify-center rounded-2xl border border-dashed border-brand/30 bg-brand-tint p-6 text-center text-xs font-semibold text-gray-500 ${className}`}>
         {upiId.trim() ? "Check the UPI ID: it should look like name@bank." : "Enter a UPI ID to see the counter QR here."}
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col items-center rounded-2xl border border-brand/15 bg-brand-tint p-5 text-center">
+    <div className={`flex flex-col items-center justify-center rounded-2xl border border-brand/15 bg-brand-tint p-5 text-center ${className}`}>
       <div className="rounded-2xl bg-white p-3 shadow-sm">
         {qr ? (
           // eslint-disable-next-line @next/next/no-img-element
