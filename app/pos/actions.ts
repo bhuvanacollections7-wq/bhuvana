@@ -339,6 +339,21 @@ export async function setAdvanceOrderStatus(id: string, status: AdvanceOrderStat
   return await dbStore.updateAdvanceOrderStatus(id, status);
 }
 
+/** Changes an advance order's expected delivery date (YYYY-MM-DD). */
+export async function updateAdvanceDeliveryDate(id: string, date: string): Promise<{ success: boolean; error?: string }> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return { success: false, error: 'Pick a valid date' };
+  if (!isSupabaseConfigured) return { success: false, error: 'Database not connected' };
+  try {
+    const isUuidLike = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+    const q = supabase.from('advance_orders').update({ expected_delivery_date: date, updated_at: new Date().toISOString() });
+    const { error } = await (isUuidLike ? q.or(`id.eq.${id},deposit_id.eq.${id}`) : q.eq('deposit_id', id));
+    if (error) throw error;
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Could not change the delivery date' };
+  }
+}
+
 export async function cancelAdvanceOrder(id: string): Promise<void> {
   return await dbStore.cancelAdvanceOrder(id);
 }
