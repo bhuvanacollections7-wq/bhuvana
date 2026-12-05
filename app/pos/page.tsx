@@ -3349,143 +3349,142 @@ export default function POSBilling() {
 
   if (isCheckingAuth) {
     return (
-      <div className="min-h-screen bg-[#FFFFFF] flex items-center justify-center font-sans">
-        <div className="flex flex-col items-center gap-3">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand"></div>
-          <span className="text-xs text-[#000000] font-bold uppercase tracking-wider">
-            Verifying Session...
-          </span>
+      <div className="min-h-screen bg-[#120A0D] flex items-center justify-center font-sans">
+        <div className="flex flex-col items-center gap-4">
+          <div className="relative">
+            <div className="absolute -inset-2 rounded-full border border-[#C9A063]/50 animate-ping" />
+            <img
+              src={BRAND_LOGO}
+              alt=""
+              className="relative h-20 w-20 rounded-full bg-white object-contain p-2 ring-2 ring-[#C9A063]/70 shadow-lg animate-pulse"
+            />
+          </div>
+          <span className="font-serif text-sm italic tracking-wide text-[#F6EBDD]/80">Preparing your boutique…</span>
         </div>
       </div>
     );
   }
 
   if (!isAuthorized) {
+    // e.g. "Ground floor, No. 8/24, Indhira Gandhi Road, Pallavaram" -> "Pallavaram, Tamil Nadu"
+    const loginCity = (BRAND_ADDRESS || "").split(",").map((p) => p.trim()).filter(Boolean).pop() || "";
+    const loginPlace = loginCity ? `${loginCity}, Tamil Nadu` : "Tamil Nadu";
+
     return (
-      <div className="min-h-screen bg-[#FFFFFF] flex flex-col items-center justify-center p-4 relative overflow-hidden font-sans">
-        {/* Custom luxury grid pattern overlay */}
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#A4164E/0.03_1px,transparent_1px),linear-gradient(to_bottom,#A4164E/0.03_1px,transparent_1px)] bg-[size:4rem_4rem]" />
+      <div className="relative flex min-h-[100dvh] w-full flex-col items-center justify-center overflow-hidden bg-[#120A0D] px-4 py-10 font-sans">
+        {/* backdrop: deep maroon wash + soft theme glows */}
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,var(--brand-deep)_0%,transparent_55%),radial-gradient(ellipse_at_bottom_right,var(--brand-deep)_0%,transparent_50%)] opacity-80" />
+        <div className="pointer-events-none absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-brand/25 blur-[140px]" />
+        <div className="pointer-events-none absolute -bottom-48 -right-32 h-[520px] w-[520px] rounded-full bg-brand/20 blur-[150px]" />
 
-        {/* Abstract Background Orbs */}
-        <div className="absolute top-[-20%] left-[-20%] w-[600px] h-[600px] bg-brand/10 rounded-full blur-[150px] animate-pulse" />
-        <div
-          className="absolute bottom-[-20%] right-[-20%] w-[600px] h-[600px] bg-brand/10 rounded-full blur-[150px] animate-pulse"
-          style={{ animationDelay: "2s" }}
-        />
-
-        {/* Main Card Container */}
-        <div className="relative z-10 w-full max-w-md bg-white border border-brand/30 rounded-[2.5rem] p-8 md:p-10 shadow-[0_30px_70px_rgba(63,63,70,0.1)] overflow-hidden group flex flex-col items-center text-center">
-          {/* Card top border gradient accent */}
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-brand via-brand to-brand" />
-
-          {/* Logo with Gradient Hover Glow */}
-          <div className="relative group mb-6">
-            <div className="absolute -inset-1.5 bg-gradient-to-r from-brand to-[#B8893E] rounded-[1.75rem] blur opacity-30 group-hover:opacity-50 transition duration-1000 group-hover:duration-200"></div>
-            <div className="relative w-28 h-28 rounded-[1.75rem] overflow-hidden bg-[#FDF1E6] ring-1 ring-[#B8893E]/40 shadow-lg">
-              <img
-                src={BRAND_LOGO}
-                alt="Bhuvana Bridal and Covering logo"
-                className="block w-full h-full object-contain p-3 group-hover:scale-105 transition-transform duration-500"
-              />
-            </div>
-          </div>
-
-          {/* Title */}
-          <h1 className="text-3xl font-serif text-brand tracking-tight leading-tight mb-2">
-            {BRAND_EN}
-          </h1>
-          <p className="text-[#1C1917]/50 text-xs font-bold uppercase tracking-[0.2em] mb-8">
-            Bridal &amp; Covering POS Terminal
-          </p>
-
-          {/* Form */}
-          <form
-            onSubmit={handleVerifyPasscode}
-            className="w-full space-y-6 text-left"
-          >
-            <div className="space-y-3">
-              <label className="text-[9px] font-bold text-brand uppercase tracking-[0.25em] ml-1">
-                Security Passcode
-              </label>
-              <div className="relative group/input">
-                <div className="absolute left-5 top-1/2 -translate-y-1/2 text-brand group-focus-within/input:text-brand transition-colors">
-                  <Lock className="w-4 h-4" />
-                </div>
-                <input
-                  type={showPasscode ? "text" : "password"}
-                  name="update-pos-passcode"
-                  autoComplete="new-password"
-                  placeholder="••••••••"
-                  className="w-full bg-[#FAFAFA] border border-black/10 hover:border-brand/50 focus:border-brand focus:bg-white rounded-2xl pl-13 pr-13 py-3.5 text-brand font-mono tracking-widest text-lg focus:outline-none transition-all placeholder:text-black/20"
-                  value={passcode}
-                  onChange={(e) => {
-                    setPasscode(e.target.value);
-                    if (passcodeError) setPasscodeError("");
-                  }}
-                  autoFocus
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPasscode(!showPasscode)}
-                  className="absolute right-5 top-1/2 -translate-y-1/2 text-black/30 hover:text-brand transition-colors cursor-pointer"
-                >
-                  {showPasscode ? (
-                    <EyeOff className="w-4 h-4" />
-                  ) : (
-                    <Eye className="w-4 h-4" />
-                  )}
-                </button>
+        {/* card */}
+        <div className="relative z-10 grid w-full max-w-[900px] overflow-hidden rounded-[2rem] border border-brand/40 bg-[#1A1014]/90 shadow-[0_40px_120px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl md:grid-cols-2">
+          {/* left: brand */}
+          <div className="relative flex flex-col items-center justify-center border-b border-white/10 bg-gradient-to-br from-[#2A1A20] to-[#1A1014] px-8 py-10 text-center md:border-b-0 md:border-r md:py-14">
+            <div className="relative">
+              <div className="absolute -inset-5 rounded-full border border-brand/20" />
+              <div className="absolute -inset-10 hidden rounded-full border border-brand/10 md:block" />
+              <div className="relative h-28 w-28 overflow-hidden rounded-full bg-[#FFF8F0] p-3 shadow-[0_0_60px_-10px_var(--brand)] ring-2 ring-[#C9A063]/70 md:h-40 md:w-40 md:p-4">
+                <img src={BRAND_LOGO} alt={`${BRAND_EN} logo`} className="h-full w-full object-contain" />
               </div>
-              {passcodeError && (
-                <p className="text-xs text-[#27272A] font-bold mt-2 ml-1 animate-in fade-in slide-in-from-top-1">
-                  {passcodeError}
-                </p>
-              )}
             </div>
 
-            <button
-              type="submit"
-              className="w-full py-4 bg-gradient-to-r from-brand via-brand to-brand hover:brightness-105 active:scale-[0.98] text-white rounded-2xl font-bold text-xs uppercase tracking-[0.2em] transition-all shadow-[0_10px_30px_rgba(63,63,70,0.2)] flex items-center justify-center gap-3 mt-4 group cursor-pointer border border-brand/30"
-            >
-              Authenticate
-              <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform text-white" />
-            </button>
-          </form>
+            <h1 className="mt-8 font-serif text-[1.7rem] font-semibold uppercase leading-tight tracking-[0.06em] text-[#F6EBDD] md:mt-12 md:text-[2.1rem]">
+              {BRAND_EN}
+            </h1>
 
-          {/* Status Badge */}
-          <div className="mt-8 inline-flex items-center gap-2 px-3 py-1 bg-brand/10 border border-brand/30 rounded-full shadow-sm">
-            <span className="w-1.5 h-1.5 rounded-full bg-brand animate-pulse" />
-            <span className="text-[8px] font-bold text-brand tracking-[0.15em] uppercase">
-              SYSTEM ONLINE • ENCRYPTED
-            </span>
+            <div className="mt-4 flex items-center justify-center gap-3" aria-hidden="true">
+              <span className="h-px w-14 bg-gradient-to-r from-transparent to-white/30" />
+              <span className="h-1.5 w-1.5 rotate-45 bg-brand shadow-[0_0_10px_var(--brand)]" />
+              <span className="h-px w-14 bg-gradient-to-l from-transparent to-white/30" />
+            </div>
+
+            <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.35em] text-white/55">{loginPlace}</p>
+          </div>
+
+          {/* right: sign in */}
+          <div className="flex flex-col justify-center px-7 py-10 md:px-12 md:py-14">
+            <p className="text-[10px] font-bold uppercase tracking-[0.35em] text-white/45">POS Terminal</p>
+            <h2 className="mt-2 font-serif text-[2rem] font-semibold leading-tight text-[#F6EBDD]">Welcome back</h2>
+            <p className="mt-2 text-sm text-white/55">Enter your passcode to continue.</p>
+
+            <form onSubmit={handleVerifyPasscode} className="mt-8 space-y-6">
+              <div>
+                <label htmlFor="pos-passcode" className="mb-2.5 block text-[10px] font-bold uppercase tracking-[0.3em] text-white/70">
+                  Security Passcode
+                </label>
+                <div className="group/input relative">
+                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-brand">
+                    <Lock className="h-4 w-4" />
+                  </span>
+                  <input
+                    id="pos-passcode"
+                    type={showPasscode ? "text" : "password"}
+                    name="update-pos-passcode"
+                    autoComplete="new-password"
+                    placeholder="Enter passcode"
+                    className={`w-full rounded-xl border bg-[#251820] py-3.5 pl-11 pr-12 text-[15px] text-[#F6EBDD] outline-none transition-all placeholder:text-white/35 ${
+                      passcodeError
+                        ? "border-red-400/80 shadow-[0_0_0_3px_rgba(248,113,113,0.18)]"
+                        : "border-brand/50 shadow-[0_0_0_3px_color-mix(in_oklab,var(--brand)_18%,transparent)] focus:border-brand focus:shadow-[0_0_0_4px_color-mix(in_oklab,var(--brand)_30%,transparent)]"
+                    }`}
+                    value={passcode}
+                    onChange={(e) => {
+                      setPasscode(e.target.value);
+                      if (passcodeError) setPasscodeError("");
+                    }}
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPasscode(!showPasscode)}
+                    aria-label={showPasscode ? "Hide passcode" : "Show passcode"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-white/40 transition-colors hover:text-white cursor-pointer"
+                  >
+                    {showPasscode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                {passcodeError && (
+                  <p className="mt-2 text-xs font-semibold text-red-400 animate-in fade-in slide-in-from-top-1">{passcodeError}</p>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                className="group relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-xl bg-gradient-to-b from-brand to-brand-dark py-4 text-[12px] font-bold uppercase tracking-[0.3em] text-white shadow-[0_18px_45px_-10px_var(--brand)] transition-all hover:brightness-110 active:scale-[0.98] cursor-pointer"
+              >
+                <span className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/20 to-transparent transition-all duration-700 group-hover:left-[110%]" />
+                Sign in
+                <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </button>
+            </form>
           </div>
         </div>
 
-        {/* Footnote */}
-        <div className="mt-6 text-[#1C1917]/30 text-[9px] font-bold tracking-widest uppercase">
+        <p className="relative z-10 mt-8 text-center text-[10px] font-bold uppercase tracking-[0.3em] text-white/35">
           {BRAND_EN} Terminal v1.0
-        </div>
+        </p>
 
         {/* Floating PWA Install Card */}
         {deferredPrompt && !isPwaInstalled && (
-          <div className="fixed bottom-6 right-6 z-50 max-w-[calc(100vw-3rem)] bg-brand-tint border border-[#C9A063]/60 rounded-2xl p-3 pl-3 pr-3.5 flex items-center gap-3.5 shadow-[0_18px_45px_-12px_rgba(94,11,43,0.45)] animate-in fade-in slide-in-from-bottom-4 duration-300">
+          <div className="fixed bottom-6 right-6 z-50 max-w-[calc(100vw-3rem)] rounded-2xl border border-brand/60 bg-[#1A1014]/95 p-3 pr-3.5 flex items-center gap-3.5 shadow-[0_18px_45px_-12px_rgba(0,0,0,0.8)] backdrop-blur animate-in fade-in slide-in-from-bottom-4 duration-300">
             <img
               src={BRAND_LOGO}
               alt=""
-              className="w-11 h-11 rounded-xl bg-white object-contain p-1 shrink-0 ring-1 ring-[#C9A063]/60"
+              className="w-11 h-11 rounded-full bg-[#FFF8F0] object-contain p-1 shrink-0 ring-1 ring-[#C9A063]/60"
             />
             <div className="text-left min-w-0">
-              <div className="text-[11px] font-black uppercase tracking-wider text-brand-deep truncate">
+              <div className="text-[11px] font-black uppercase tracking-wider text-[#F6EBDD] truncate">
                 Install {BRAND_EN}
               </div>
-              <div className="text-[10px] text-[#8A6A3A] font-semibold flex items-center gap-1">
-                <Smartphone className="w-3 h-3" /> POS &amp; Billing App
+              <div className="text-[10px] text-white/55 font-semibold flex items-center gap-1">
+                <Smartphone className="w-3 h-3" /> Add app for fast offline access
               </div>
             </div>
             <button
               type="button"
               onClick={handleInstallPwa}
-              className="bg-gradient-to-r from-brand to-brand-deep hover:from-brand-dark hover:to-[#4A0822] text-[#F6E3B4] text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 shadow-md"
+              className="bg-gradient-to-b from-brand to-brand-dark text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 transition-all hover:brightness-110 cursor-pointer shrink-0 shadow-[0_8px_20px_-8px_var(--brand)]"
             >
               <Download className="w-3.5 h-3.5" />
               INSTALL
