@@ -118,6 +118,14 @@ input[type="number"] {
 }
 
 /* ── PRINT STYLES — A4 & Thermal Invoices ─────────────────────────── */
+/* The print-only copy of a receipt must never show (or take space) on screen,
+   otherwise the page behind the print dialog jumps while printing. */
+@media screen {
+  #print-root {
+    display: none !important;
+  }
+}
+
 @media print {
   /* Strict Isolation: hide every direct child of body except #print-root */
   body.printing-isolated > *:not(#print-root) {
