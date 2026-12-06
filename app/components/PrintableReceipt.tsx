@@ -7,8 +7,8 @@ import { getOrderTotals, numberToWords } from "@/lib/orderTotals";
 import { buildPaymentRows, paymentModeLabel, upiViaOf } from "@/lib/paymentRows";
 import InvoiceTotalsBlock from "./InvoiceTotalsBlock";
 
-/** Invoice logo: the black-on-white print logo (public/logo-print.png), else the shop logo, else the shop name.
- *  Thermal receipts never print a logo. */
+/** Invoice logo (A4/A5 only): public/logo-print.png, else the shop logo. The shop name is always printed
+ *  beside it. Thermal receipts never print a logo, only the shop name. */
 const PRINT_LOGO = "/logo-print.png";
 
 function PrintLogo({ className, fallback }: { className: string; fallback: React.ReactNode }) {
@@ -229,10 +229,8 @@ export default function PrintableReceipt({ order, paper, size }: PrintableReceip
 
         {/* Shop header */}
         <div className="text-center">
-          <PrintLogo
-            className="mx-auto mb-1 block h-auto max-h-[20mm] w-[70%] object-contain"
-            fallback={<h1 className="text-[1.5em] font-black uppercase tracking-tight">{BRAND_EN}</h1>}
-          />
+          {/* Thermal receipts print the shop name, never a logo */}
+          <h1 className="text-[1.45em] font-black uppercase leading-tight tracking-tight">{BRAND_EN}</h1>
           {BRAND_ADDRESS && <p className="text-[0.92em] leading-tight">{BRAND_ADDRESS}</p>}
           {BRAND_PHONE_DISPLAY && <p className="text-[0.92em] leading-tight">Ph: {BRAND_PHONE_DISPLAY}</p>}
           {BRAND_EMAIL && <p className="text-[0.92em] leading-tight break-all">{BRAND_EMAIL}</p>}
@@ -351,15 +349,16 @@ export default function PrintableReceipt({ order, paper, size }: PrintableReceip
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start gap-4 border-b border-zinc-200 pb-5">
         <div>
-          <PrintLogo
-            className="block h-20 w-auto max-w-[240px] object-contain object-left"
-            fallback={
-              <h1 className="text-xl font-black tracking-tight text-zinc-900 uppercase">
-                {BRAND_EN}
-              </h1>
-            }
-          />
-          <p className="text-xs text-zinc-600 max-w-sm mt-1 leading-relaxed">
+          <div className="flex items-center gap-4">
+            <PrintLogo
+              className="block h-20 w-20 shrink-0 object-contain print:h-[22mm] print:w-[22mm]"
+              fallback={null}
+            />
+            <h1 className="text-xl font-black tracking-tight text-zinc-900 uppercase leading-tight">
+              {BRAND_EN}
+            </h1>
+          </div>
+          <p className="text-xs text-zinc-600 max-w-sm mt-2 leading-relaxed">
             {BRAND_ADDRESS}
           </p>
           <p className="text-xs text-zinc-600 mt-1 font-medium">
