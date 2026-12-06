@@ -349,63 +349,79 @@ export default function Attendance({ role = 'admin' }: AttendanceProps) {
         </div>
       )}
 
-      {/* Header & Sub-Tabs */}
-      <div className="bg-white rounded-2xl p-5 border border-brand/20 shadow-sm flex flex-wrap items-center justify-between gap-4">
+      {/* Header (matches the other pages) */}
+      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
         <div>
-          <h2 className="flex items-center gap-2.5 text-[22px] sm:text-[26px] font-black text-[#111111] tracking-tight leading-tight">
-            <span className="w-1.5 h-7 rounded-full bg-brand flex-shrink-0 inline-block" />
-            <span>Attendance</span>
-          </h2>
-          <p className="text-xs font-semibold text-gray-500 mt-1">
-            {role === 'admin' 
-              ? 'Daily clock-in register, staff roster, and monthly payroll attendance tracking' 
-              : 'Daily staff attendance check-in, punch register, and monthly attendance log'}
+          <h2 className="text-[28px] font-black text-black tracking-tight leading-tight">Attendance</h2>
+          <p className="text-xs text-black/70 font-semibold mt-1">
+            {role === 'admin'
+              ? 'Daily clock-in register, staff roster and monthly attendance'
+              : 'Daily check-in, punch register and monthly attendance log'}
           </p>
         </div>
-
-        <div className="flex items-center gap-1.5 bg-brand-tint p-1 rounded-xl border border-brand/20">
-          <button
-            onClick={() => setTab('today')}
-            className={`px-4 py-2 rounded-lg font-bold text-xs transition-colors cursor-pointer ${
-              tab === 'today' ? 'bg-brand text-white shadow-xs' : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            Today's Attendance
-          </button>
-          {role === 'admin' && (
+        <div className="inline-flex flex-wrap items-center gap-0.5 rounded-2xl border border-black/10 bg-white p-1.5 shadow-xs">
+          <span className="text-[9px] font-black text-black uppercase tracking-wider px-2">View:</span>
+          {([
+            ['today', "Today's Attendance", Clock],
+            ...(role === 'admin' ? [['staff', `Staff (${staff.length})`, Users] as const] : []),
+            ['report', 'Monthly Report', Calendar],
+          ] as const).map(([key, label, Icon]) => (
             <button
-              onClick={() => setTab('staff')}
-              className={`px-4 py-2 rounded-lg font-bold text-xs transition-colors cursor-pointer ${
-                tab === 'staff' ? 'bg-brand text-white shadow-xs' : 'text-gray-600 hover:text-gray-900'
+              key={key}
+              onClick={() => setTab(key as 'today' | 'staff' | 'report')}
+              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[10px] font-black uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer ${
+                tab === key ? 'bg-brand text-white shadow-sm' : 'text-black hover:bg-black/5'
               }`}
             >
-              Staff Directory ({staff.length})
+              <Icon className="w-3.5 h-3.5" /> {label}
             </button>
-          )}
-          <button
-            onClick={() => setTab('report')}
-            className={`px-4 py-2 rounded-lg font-bold text-xs transition-colors cursor-pointer ${
-              tab === 'report' ? 'bg-brand text-white shadow-xs' : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            Monthly Report
-          </button>
+          ))}
         </div>
       </div>
+
+      {/* Summary cards for the roster date (match the other pages) */}
+      {(() => {
+        const marks = staff.map((x) => attendanceMap[x.id] || '')
+        const present = marks.filter((m) => m === 'present').length
+        const half = marks.filter((m) => m === 'half_day').length
+        const away = marks.filter((m) => m === 'absent' || m === 'leave').length
+        const unmarked = marks.filter((m) => !m).length
+        const isToday = selectedDate === new Date().toISOString().split('T')[0]
+        const when = isToday ? 'Today' : new Date(`${selectedDate}T12:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+        const cards = [
+          { label: 'Total Staff', value: staff.length, sub: `${unmarked} not marked · ${when}`, icon: <Users className="w-5 h-5 text-brand" />, tile: 'bg-brand-soft' },
+          { label: 'Present', value: present, sub: `${when}`, icon: <CheckCircle2 className="w-5 h-5 text-[#16A34A]" />, tile: 'bg-[#DCFCE7]' },
+          { label: 'Half Day', value: half, sub: `${when}`, icon: <Clock className="w-5 h-5 text-[#D97706]" />, tile: 'bg-[#FEF3C7]' },
+          { label: 'Absent / Leave', value: away, sub: `${when}`, icon: <AlertTriangle className="w-5 h-5 text-[#DC2626]" />, tile: 'bg-[#FEE2E2]' },
+        ]
+        return (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {cards.map((c) => (
+              <div key={c.label} className="bg-white border border-black/10 rounded-2xl px-4 py-4 shadow-sm flex justify-between items-center gap-3">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-black text-brand uppercase tracking-wider">{c.label}</p>
+                  <p className="text-xl font-black text-black mt-1.5">{c.value}</p>
+                  <p className="text-[10px] font-semibold text-gray-500 truncate">{c.sub}</p>
+                </div>
+                <div className={`w-10 h-10 shrink-0 rounded-lg border border-black/5 ${c.tile} flex items-center justify-center`}>{c.icon}</div>
+              </div>
+            ))}
+          </div>
+        )
+      })()}
 
       {/* ── TAB: TODAY'S PUNCH REGISTER ── */}
       {tab === 'today' && (
         <div className="space-y-4">
           {/* Quick Staff Check-in & Punch Card */}
-          <div className="bg-gradient-to-br from-white to-brand-tint rounded-2xl p-5 sm:p-6 border border-brand/20 shadow-md">
+          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-black/10 shadow-sm">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
               {/* Date, Time & Staff Selector */}
               <div className="space-y-3">
                 <div className="flex items-center gap-2.5">
-                  <span className="px-3 py-1 bg-brand text-white text-[11px] font-black uppercase tracking-wider rounded-full shadow-xs">
-                    Today
-                  </span>
-                  <span className="text-sm sm:text-base font-black text-[#111111]">
+                  <span className="w-1.5 h-6 bg-brand rounded-full" />
+                  <span className="text-sm font-black text-black uppercase tracking-wider">Punch Register</span>
+                  <span className="text-xs sm:text-sm font-bold text-gray-700">
                     {new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                   </span>
                   {clockString && (
@@ -488,7 +504,7 @@ export default function Attendance({ role = 'admin' }: AttendanceProps) {
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${
                         clockMap[selectedStaffId]?.clock_in
                           ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                          : 'bg-[#111111] text-white hover:bg-black shadow-xs'
+                          : 'bg-brand text-white hover:bg-brand-dark shadow-xs'
                       }`}
                     >
                       <LogIn size={14} />
@@ -501,7 +517,7 @@ export default function Attendance({ role = 'admin' }: AttendanceProps) {
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${
                         clockMap[selectedStaffId]?.clock_out
                           ? 'bg-purple-100 text-purple-800 border border-purple-300'
-                          : 'bg-brand text-white hover:bg-[#D9008F] shadow-xs'
+                          : 'bg-white border-2 border-brand text-brand hover:bg-brand/10'
                       }`}
                     >
                       <LogOut size={14} />
@@ -528,7 +544,7 @@ export default function Attendance({ role = 'admin' }: AttendanceProps) {
           </div>
 
           {/* Attendance Date Filter Bar */}
-          <div className="bg-white rounded-2xl p-4 border border-brand/15 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white rounded-2xl p-4 border border-black/10 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Calendar size={18} className="text-brand" />
               <span className="text-xs font-bold uppercase tracking-wider text-gray-700">Roster Date:</span>
@@ -536,7 +552,7 @@ export default function Attendance({ role = 'admin' }: AttendanceProps) {
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="bg-brand-tint border border-brand/30 rounded-xl px-3 py-1.5 text-xs font-bold text-gray-900 focus:outline-none focus:border-brand"
+                className="bg-white border border-black/10 rounded-xl px-3 py-1.5 text-xs font-bold text-gray-900 focus:outline-none focus:border-brand"
               />
             </div>
             <p className="text-xs text-gray-500 font-semibold">
@@ -544,11 +560,11 @@ export default function Attendance({ role = 'admin' }: AttendanceProps) {
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl border border-brand/20 shadow-sm overflow-hidden">
+          <div className="bg-white rounded-2xl border border-black/10 shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="bg-brand-tint text-[#111111] border-b border-brand/20 uppercase tracking-wider font-black text-[11px]">
+                  <tr className="bg-white text-black border-b border-black/10 uppercase tracking-wider font-black text-[10px]">
                     <th className="py-3.5 px-4">Staff Member</th>
                     <th className="py-3.5 px-4">Role</th>
                     <th className="py-3.5 px-4 text-center">Status</th>
@@ -661,7 +677,7 @@ export default function Attendance({ role = 'admin' }: AttendanceProps) {
       {/* ── TAB: STAFF DIRECTORY ── */}
       {tab === 'staff' && (
         <div className="space-y-4">
-          <div className="flex justify-between items-center bg-white rounded-2xl p-4 border border-brand/15 shadow-sm">
+          <div className="flex justify-between items-center bg-white rounded-2xl p-4 border border-black/10 shadow-sm">
             <p className="text-xs font-semibold text-gray-500">
               Manage employees, tailoring staff, and base pay rates
             </p>
@@ -679,7 +695,7 @@ export default function Attendance({ role = 'admin' }: AttendanceProps) {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {staff.map((s, idx) => (
-              <div key={s.id} className="bg-white rounded-2xl p-4 border border-brand/20 shadow-sm flex flex-col justify-between">
+              <div key={s.id} className="bg-white rounded-2xl p-4 border border-black/10 shadow-sm flex flex-col justify-between">
                 <div>
                   <div className="flex items-start justify-between">
                     <div>
@@ -740,7 +756,7 @@ export default function Attendance({ role = 'admin' }: AttendanceProps) {
       {/* ── TAB: MONTHLY REPORT ── */}
       {tab === 'report' && (
         <div className="space-y-4">
-          <div className="bg-white rounded-2xl p-4 border border-brand/15 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white rounded-2xl p-4 border border-black/10 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-gray-700">From:</span>
@@ -748,7 +764,7 @@ export default function Attendance({ role = 'admin' }: AttendanceProps) {
                   type="date"
                   value={filterFrom}
                   onChange={(e) => setFilterFrom(e.target.value)}
-                  className="bg-brand-tint border border-brand/30 rounded-xl px-3 py-1.5 text-xs font-bold text-gray-900 focus:outline-none"
+                  className="bg-white border border-black/10 rounded-xl px-3 py-1.5 text-xs font-bold text-gray-900 focus:outline-none"
                 />
               </div>
               <div className="flex items-center gap-2">
@@ -757,7 +773,7 @@ export default function Attendance({ role = 'admin' }: AttendanceProps) {
                   type="date"
                   value={filterTo}
                   onChange={(e) => setFilterTo(e.target.value)}
-                  className="bg-brand-tint border border-brand/30 rounded-xl px-3 py-1.5 text-xs font-bold text-gray-900 focus:outline-none"
+                  className="bg-white border border-black/10 rounded-xl px-3 py-1.5 text-xs font-bold text-gray-900 focus:outline-none"
                 />
               </div>
               <button
@@ -776,11 +792,11 @@ export default function Attendance({ role = 'admin' }: AttendanceProps) {
             </button>
           </div>
 
-          <div className="bg-white rounded-2xl border border-brand/20 shadow-sm overflow-hidden">
+          <div className="bg-white rounded-2xl border border-black/10 shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="bg-brand-tint text-[#111111] border-b border-brand/20 uppercase tracking-wider font-black text-[11px]">
+                  <tr className="bg-white text-black border-b border-black/10 uppercase tracking-wider font-black text-[10px]">
                     <th className="py-3.5 px-4">Staff Member</th>
                     <th className="py-3.5 px-4">Role</th>
                     <th className="py-3.5 px-4 text-center text-emerald-700">Present Days</th>
@@ -842,7 +858,7 @@ export default function Attendance({ role = 'admin' }: AttendanceProps) {
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="e.g. Priya S"
-                  className="w-full bg-brand-tint border border-brand/30 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-gray-900 focus:outline-none focus:border-brand"
+                  className="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-gray-900 focus:outline-none focus:border-brand"
                 />
               </div>
 
@@ -856,7 +872,7 @@ export default function Attendance({ role = 'admin' }: AttendanceProps) {
                   value={form.role}
                   onChange={(e) => setForm({ ...form, role: e.target.value })}
                   placeholder="e.g. Senior Tailor / Aari Specialist"
-                  className="w-full bg-brand-tint border border-brand/30 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-gray-900 focus:outline-none focus:border-brand"
+                  className="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-gray-900 focus:outline-none focus:border-brand"
                 />
               </div>
 
@@ -869,7 +885,7 @@ export default function Attendance({ role = 'admin' }: AttendanceProps) {
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   placeholder="e.g. 9876543210"
-                  className="w-full bg-brand-tint border border-brand/30 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-gray-900 focus:outline-none focus:border-brand"
+                  className="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-gray-900 focus:outline-none focus:border-brand"
                 />
               </div>
 
@@ -882,7 +898,7 @@ export default function Attendance({ role = 'admin' }: AttendanceProps) {
                   value={form.base_salary}
                   onChange={(e) => setForm({ ...form, base_salary: e.target.value })}
                   placeholder="e.g. 18000"
-                  className="w-full bg-brand-tint border border-brand/30 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-gray-900 focus:outline-none focus:border-brand"
+                  className="w-full bg-white border border-black/10 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-gray-900 focus:outline-none focus:border-brand"
                 />
               </div>
 

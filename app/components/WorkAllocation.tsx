@@ -1014,13 +1014,13 @@ export default function WorkAllocation({ role = 'admin' }: WorkAllocationProps) 
 
   const views = isAdmin
     ? [
-        { id: 'dashboard',   label: 'Dashboard',    icon: <BarChart2 size={15} /> },
-        { id: 'jobs',        label: 'Jobs',          icon: <Briefcase size={15} /> },
-        { id: 'staff',       label: 'Staff',         icon: <Users size={15} /> },
-        { id: 'assignments', label: 'Assignments',   icon: <ClipboardList size={15} /> },
-        { id: 'portal',      label: 'Staff Portal',  icon: <CheckCircle2 size={15} /> },
+        { id: 'dashboard',   label: 'Dashboard',    icon: <BarChart2 size={13} /> },
+        { id: 'jobs',        label: 'Jobs',          icon: <Briefcase size={13} /> },
+        { id: 'staff',       label: 'Staff',         icon: <Users size={13} /> },
+        { id: 'assignments', label: 'Assignments',   icon: <ClipboardList size={13} /> },
+        { id: 'portal',      label: 'Staff Portal',  icon: <CheckCircle2 size={13} /> },
       ]
-    : [{ id: 'portal', label: 'My Tasks', icon: <ClipboardList size={15} /> }]
+    : [{ id: 'portal', label: 'My Tasks', icon: <ClipboardList size={13} /> }]
 
   const getJobTitle = useCallback((id: string) => jobs.find(j => j.id === id)?.title || '—', [jobs])
   const getStaffName = useCallback((id: string) => staff.find(s => s.id === id)?.name || '—', [staff])
@@ -1030,26 +1030,27 @@ export default function WorkAllocation({ role = 'admin' }: WorkAllocationProps) 
   const renderDashboard = () => (
     <div className="space-y-5">
       {/* 4 Top Metric Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
         {[
-          { label: 'Total Jobs',        value: stats.totalJobs,        bg: 'from-brand-soft to-rose-50',     icon: <Briefcase size={18} className="text-brand" /> },
-          { label: 'Total Staff',       value: stats.totalStaff,       bg: 'from-purple-50 to-violet-50', icon: <Users size={18} className="text-purple-500" /> },
-          { label: 'Assignments',      value: stats.totalAssignments, bg: 'from-blue-50 to-indigo-50',   icon: <ClipboardList size={18} className="text-blue-500" /> },
-          { label: 'Units Completed',   value: `${stats.totalUnitsDone} / ${stats.totalUnitsAssigned}`, bg: 'from-emerald-50 to-teal-50', icon: <BarChart2 size={18} className="text-emerald-500" /> },
+          { label: 'Total Jobs',       value: stats.totalJobs,        sub: 'Job types set up',      tile: 'bg-brand-soft', icon: <Briefcase size={18} className="text-brand" /> },
+          { label: 'Total Staff',      value: stats.totalStaff,       sub: 'Team members',          tile: 'bg-[#EDE9FE]',  icon: <Users size={18} className="text-[#7C3AED]" /> },
+          { label: 'Assignments',      value: stats.totalAssignments, sub: 'Tasks given out',       tile: 'bg-[#DBEAFE]',  icon: <ClipboardList size={18} className="text-[#2563EB]" /> },
+          { label: 'Units Completed',  value: `${stats.totalUnitsDone} / ${stats.totalUnitsAssigned}`, sub: 'Done / assigned', tile: 'bg-[#DCFCE7]', icon: <BarChart2 size={18} className="text-[#16A34A]" /> },
         ].map((c, i) => (
-          <div key={i} className={`bg-gradient-to-br ${c.bg} rounded-2xl border border-white/60 p-4 shadow-sm`}>
-            <div className="flex items-center justify-between mb-2">
-              <p className="text-xs font-bold tracking-wider text-gray-700 uppercase">{c.label}</p>
-              {c.icon}
+          <div key={i} className="bg-white border border-black/10 rounded-2xl px-4 py-4 shadow-sm flex justify-between items-center gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] font-black text-brand uppercase tracking-wider">{c.label}</p>
+              <p className="text-xl font-black text-black mt-1.5">{c.value}</p>
+              <p className="text-[10px] font-semibold text-gray-500 truncate">{c.sub}</p>
             </div>
-            <p className="text-xl font-extrabold sm:text-2xl sm:font-black text-gray-900">{c.value}</p>
+            <div className={`w-10 h-10 shrink-0 rounded-lg border border-black/5 ${c.tile} flex items-center justify-center`}>{c.icon}</div>
           </div>
         ))}
       </div>
 
       {/* Assignment Status Breakdown Card */}
-      <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
-        <h3 className="text-base font-bold text-gray-900 mb-4 uppercase tracking-wider">Assignment Status Breakdown</h3>
+      <div className="bg-white rounded-2xl border border-black/10 p-5 shadow-sm">
+        <h3 className="text-sm font-black text-black mb-4 uppercase tracking-wider flex items-center gap-2"><span className="w-1.5 h-6 bg-brand rounded-full shrink-0" />Assignment Status Breakdown</h3>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {(['pending', 'in_progress', 'completed', 'on_hold'] as AssignmentStatus[]).map(status => {
             const count = assignments.filter(a => a.status === status).length
@@ -1069,10 +1070,10 @@ export default function WorkAllocation({ role = 'admin' }: WorkAllocationProps) 
 
       {/* RECENT UNIT PROGRESS with Date Filter Toolbar */}
       {assignments.length > 0 && (
-        <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+        <div className="bg-white rounded-2xl border border-black/10 p-5 shadow-sm">
           {/* Header Row: Title | Date Controls | Live Sync */}
           <div className="flex flex-wrap items-center gap-2 mb-4">
-            <h3 className="text-base font-bold text-gray-900 uppercase tracking-wider shrink-0">Recent Unit Progress</h3>
+            <h3 className="text-sm font-black text-black uppercase tracking-wider shrink-0 flex items-center gap-2"><span className="w-1.5 h-6 bg-brand rounded-full shrink-0" />Recent Unit Progress</h3>
 
             {/* Date filter controls */}
             <div className="flex items-center gap-1.5 flex-wrap ml-auto mr-2">
@@ -1200,8 +1201,8 @@ export default function WorkAllocation({ role = 'admin' }: WorkAllocationProps) 
 
   const renderJobs = () => (
     <div className="space-y-5">
-      <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
-        <h3 className="text-base font-bold text-gray-900 mb-4 uppercase tracking-wider">
+      <div className="bg-white rounded-2xl border border-black/10 p-5 shadow-sm">
+        <h3 className="text-sm font-black text-black mb-4 uppercase tracking-wider flex items-center gap-2"><span className="w-1.5 h-6 bg-brand rounded-full shrink-0" />
           {jobEditId ? 'Edit Job Type' : 'Add New Job Type'}
         </h3>
         <div className="flex flex-col sm:flex-row gap-3">
@@ -1229,9 +1230,9 @@ export default function WorkAllocation({ role = 'admin' }: WorkAllocationProps) 
         {jobError && <p className="mt-2 text-xs font-bold text-red-600">{jobError}</p>}
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-black/10 shadow-sm overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
-          <h3 className="text-base font-bold text-gray-900 uppercase tracking-wider">All Job Types ({jobs.length})</h3>
+          <h3 className="text-sm font-black text-black uppercase tracking-wider flex items-center gap-2"><span className="w-1.5 h-6 bg-brand rounded-full shrink-0" />All Job Types ({jobs.length})</h3>
         </div>
         {jobs.length === 0 ? (
           <div className="p-10 text-center">
@@ -1266,8 +1267,8 @@ export default function WorkAllocation({ role = 'admin' }: WorkAllocationProps) 
 
   const renderStaff = () => (
     <div className="space-y-5">
-      <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
-        <h3 className="text-base font-bold text-gray-900 mb-4 uppercase tracking-wider">
+      <div className="bg-white rounded-2xl border border-black/10 p-5 shadow-sm">
+        <h3 className="text-sm font-black text-black mb-4 uppercase tracking-wider flex items-center gap-2"><span className="w-1.5 h-6 bg-brand rounded-full shrink-0" />
           {staffEditId ? 'Edit Staff Member' : 'Add New Staff Member'}
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1334,9 +1335,9 @@ export default function WorkAllocation({ role = 'admin' }: WorkAllocationProps) 
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-black/10 shadow-sm overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
-          <h3 className="text-base font-bold text-gray-900 uppercase tracking-wider">All Staff ({sortedStaff.length})</h3>
+          <h3 className="text-sm font-black text-black uppercase tracking-wider flex items-center gap-2"><span className="w-1.5 h-6 bg-brand rounded-full shrink-0" />All Staff ({sortedStaff.length})</h3>
           <span className="text-xs font-medium text-gray-500">Sorted by {staffSortBy.replace('_', ' ')} ({staffSortOrder})</span>
         </div>
         {sortedStaff.length === 0 ? (
@@ -1783,8 +1784,8 @@ export default function WorkAllocation({ role = 'admin' }: WorkAllocationProps) 
 
   const renderPortal = () => (
     <div className="space-y-5">
-      <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
-        <h3 className="text-base font-bold text-gray-900 uppercase tracking-wider mb-3">Staff Portal — Select Your Profile</h3>
+      <div className="bg-white rounded-2xl border border-black/10 p-5 shadow-sm">
+        <h3 className="text-sm font-black text-black uppercase tracking-wider mb-3 flex items-center gap-2"><span className="w-1.5 h-6 bg-brand rounded-full shrink-0" />Staff Portal — Select Your Profile</h3>
         <select
           className="w-full sm:max-w-xs rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-900 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 transition-all"
           value={portalStaffId}
@@ -1824,7 +1825,7 @@ export default function WorkAllocation({ role = 'admin' }: WorkAllocationProps) 
                 {/* Row 1: Title + Sort controls */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-base sm:text-lg font-bold text-gray-900 uppercase tracking-wider">My Tasks ({filteredAndSortedPortalAssignments.length})</h3>
+                    <h3 className="text-sm font-black text-black uppercase tracking-wider flex items-center gap-2"><span className="w-1.5 h-6 bg-brand rounded-full shrink-0" />My Tasks ({filteredAndSortedPortalAssignments.length})</h3>
                     <span className="text-xs font-medium text-gray-500">Update completed units below</span>
                   </div>
 
@@ -2109,33 +2110,46 @@ export default function WorkAllocation({ role = 'admin' }: WorkAllocationProps) 
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Header (matches the other pages): title, view pill, refresh */}
+      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
         <div>
-          <h2 className="flex items-center gap-2.5 text-[28px] md:text-3xl font-black text-[#111111] tracking-tight leading-tight">
-            <span className="w-1.5 h-8 rounded-full bg-brand flex-shrink-0 inline-block" />
-            <span>{isAdmin ? "Work Allocation" : "Work Allocation — My Tasks"}</span>
+          <h2 className="text-[28px] font-black text-black tracking-tight leading-tight">
+            {isAdmin ? "Work Allocation" : "Work Allocation — My Tasks"}
           </h2>
-          <p className="text-sm font-medium text-gray-500 leading-snug mt-1 ml-4">
+          <p className="text-xs text-black/70 font-semibold mt-1">
             {isAdmin
               ? "Assign stitching & embroidery tasks to staff with live unit tracking"
-              : "Track assigned stitching jobs, deadline dates, and update completed units in real-time"}
+              : "Track assigned stitching jobs, deadlines and completed units"}
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 xl:justify-end">
           {isAdmin && stats.inProgress > 0 && (
-            <div className="flex items-center gap-2 text-xs font-bold text-gray-600 bg-white px-3 py-1.5 rounded-full border border-gray-100 shadow-2xs">
-              <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-3 py-2 rounded-xl border border-emerald-200">
+              <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               {stats.inProgress} active now
             </div>
           )}
+          <div className="inline-flex max-w-full overflow-x-auto hide-scrollbar items-center gap-0.5 rounded-2xl border border-black/10 bg-white p-1.5 shadow-xs">
+            <span className="text-[9px] font-black text-black uppercase tracking-wider px-2">View:</span>
+            {views.map(v => (
+              <button
+                key={v.id}
+                onClick={() => setActiveView(v.id as typeof activeView)}
+                className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[10px] font-black uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer ${
+                  activeView === v.id ? 'bg-brand text-white shadow-sm' : 'text-black hover:bg-black/5'
+                }`}
+              >
+                {v.icon}{v.label}
+              </button>
+            ))}
+          </div>
           <button
             onClick={reloadAll}
             disabled={isSyncing}
-            className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-bold text-gray-700 hover:bg-gray-50 shadow-2xs transition-colors cursor-pointer"
+            className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border-2 border-brand bg-white px-4 py-2.5 text-[11px] font-black uppercase tracking-wider text-brand hover:bg-brand/10 disabled:opacity-50 transition-colors cursor-pointer"
           >
-            <RefreshCw size={13} className={isSyncing ? 'animate-spin text-brand' : ''} />
-            <span className="hidden sm:inline">Refresh Data</span>
+            <RefreshCw size={14} className={isSyncing ? 'animate-spin' : ''} />
+            Refresh
           </button>
         </div>
       </div>
@@ -2189,22 +2203,6 @@ export default function WorkAllocation({ role = 'admin' }: WorkAllocationProps) 
           </div>
         </div>
       )}
-
-      {/* Dashboard Tabs Navigation Bar */}
-      <div className="flex overflow-x-auto gap-1 rounded-2xl bg-gray-100 p-1.5 hide-scrollbar">
-        {views.map(v => (
-          <button
-            key={v.id}
-            onClick={() => setActiveView(v.id as typeof activeView)}
-            className={[
-              'flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer',
-              activeView === v.id ? 'bg-white shadow-sm text-brand' : 'text-gray-500 hover:text-gray-700',
-            ].join(' ')}
-          >
-            {v.icon}{v.label}
-          </button>
-        ))}
-      </div>
 
       {activeView === 'dashboard'   && renderDashboard()}
       {activeView === 'jobs'        && renderJobs()}
