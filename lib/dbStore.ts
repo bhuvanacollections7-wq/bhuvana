@@ -50,6 +50,7 @@ const parseVariants = (raw: unknown): ProductVariant[] => {
       cost: v.cost === null || v.cost === undefined || v.cost === '' ? null : Number(v.cost),
       stock: Math.max(0, Math.floor(Number(v.stock) || 0)),
       barcode: v.barcode ? String(v.barcode).trim() || null : null,
+      lowStockAlert: Number(v.lowStockAlert) > 0 ? Math.floor(Number(v.lowStockAlert)) : null,
     }));
 };
 

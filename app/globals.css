@@ -87,12 +87,14 @@ input[type="number"] {
 }
 
 @theme inline {
+  --color-shop: var(--brand); /* sidebar fill used by the shared screens */
   --color-brand: var(--brand);
   --color-brand-dark: var(--brand-dark);
   --color-brand-deep: var(--brand-deep);
   --color-brand-tint: var(--brand-tint);
   --color-brand-soft: var(--brand-soft);
   --font-serif: var(--font-display), Georgia, "Times New Roman", serif;
+  --font-script: var(--font-script-face), "Great Vibes", cursive;
 }
 
 @theme {

@@ -2,8 +2,9 @@
 
 import { useEffect } from "react";
 import { applyShopProfile, isProfileStale, profileFromSettings } from "@/lib/brand";
+import { applyShopTheme } from "@/lib/shopTheme";
+import { prefsFromRow, rowHasPrefs, savePrefsLocal } from "@/lib/shopPrefs";
 import { fetchStoreSettings } from "@/app/pos/actions";
-import { applyShopTheme } from '@/lib/shopTheme';
 
 /**
  * Loads the shop profile saved in Store Settings and applies it app-wide.
@@ -19,10 +20,11 @@ export default function ShopProfileSync() {
       try {
         const row = await fetchStoreSettings();
         if (cancelled || !row) return;
+        if (row.card_color) applyShopTheme(row.card_color);
+        if (rowHasPrefs(row)) savePrefsLocal(prefsFromRow(row));
         const profile = profileFromSettings(row);
         const stale = isProfileStale(profile);
         applyShopProfile(profile);
-        applyShopTheme(row.card_color);
         // Reload only if the new profile was actually cached (avoids a reload loop
         // when browser storage is blocked).
         if (stale && !isProfileStale(profile)) window.location.reload();

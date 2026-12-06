@@ -3,7 +3,6 @@ import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { DEFAULT_SHOP_PROFILE } from "@/lib/brand";
 import { isValidUpiId } from "@/lib/upi";
 import PayView from "./PayView";
-import { DEFAULT_CARD_COLOR } from "@/lib/shopTheme";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +16,7 @@ async function loadPayee() {
     try {
       const { data } = await supabase
         .from("store_settings")
-        .select("name, upi_id, upi_payee_name, gpay_number, card_color")
+        .select("name, upi_id, upi_payee_name, gpay_number")
         .eq("id", 1)
         .maybeSingle();
       row = data;
@@ -31,7 +30,6 @@ async function loadPayee() {
     upiId: isValidUpiId(row?.upi_id || "") ? String(row.upi_id).trim() : "",
     payee: (row?.upi_payee_name || "").trim() || shop,
     gpayNumber: (row?.gpay_number ?? DEFAULT_SHOP_PROFILE.gpayNumber ?? "").trim(),
-    color: String(row?.card_color || DEFAULT_CARD_COLOR),
   };
 }
 

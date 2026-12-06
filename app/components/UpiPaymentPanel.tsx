@@ -3,12 +3,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import { MessageCircle, QrCode, Settings } from 'lucide-react';
-import { BRAND_EN, BRAND_GPAY_NUMBER, BRAND_UPI_ID, BRAND_UPI_MESSAGE, BRAND_UPI_PAYEE, BRAND_UPI_QR_MINUTES } from '@/lib/brand';
+import { BRAND_EN, BRAND_GPAY_NUMBER, BRAND_UPI_ID, BRAND_UPI_MESSAGE, BRAND_UPI_PAYEE } from '@/lib/brand';
 import {
   UPI_VIA_OPTIONS,
   buildPayPageLink,
   buildUpiLink,
   fillUpiMessage,
+  getQrMinutes,
   isPrivateAddress,
   isValidUpiId,
   newPaymentNote,
@@ -43,35 +44,40 @@ export default function UpiPaymentPanel({
   onUpiViaChange: (v: UpiVia) => void;
   onOpenSettings?: () => void;
 }) {
-  const QR_LIFETIME_SECONDS = BRAND_UPI_QR_MINUTES * 60;
   const upiId = BRAND_UPI_ID;
   const hasUpi = isValidUpiId(upiId);
   const [note, setNote] = useState(newPaymentNote);
-  const [secondsLeft, setSecondsLeft] = useState(QR_LIFETIME_SECONDS);
+  const [lifetime, setLifetime] = useState(120);
+  const [secondsLeft, setSecondsLeft] = useState(120);
+  useEffect(() => {
+    const secs = getQrMinutes() * 60;
+    setLifetime(secs);
+    setSecondsLeft(secs);
+  }, []);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [sendError, setSendError] = useState('');
   const [siteBase, setSiteBase] = useState('');
   useEffect(() => setSiteBase(siteBaseUrl()), []);
   const linkUnreachable = !siteBase || isPrivateAddress(siteBase);
 
-  // Fresh QR (new reference note) every 2 minutes, and whenever the amount changes.
+  // Fresh QR (new reference note) every few minutes (set in Store Settings), and whenever the amount changes.
   useEffect(() => {
     setNote(newPaymentNote());
-    setSecondsLeft(QR_LIFETIME_SECONDS);
-  }, [amount]);
+    setSecondsLeft(lifetime);
+  }, [amount, lifetime]);
 
   useEffect(() => {
     const t = setInterval(() => {
       setSecondsLeft(s => {
         if (s <= 1) {
           setNote(newPaymentNote());
-          return QR_LIFETIME_SECONDS;
+          return lifetime;
         }
         return s - 1;
       });
     }, 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [lifetime]);
 
   const link = useMemo(
     () => (hasUpi && amount > 0 ? buildUpiLink({ upiId, payee: BRAND_UPI_PAYEE, amount, note }) : ''),
@@ -121,7 +127,7 @@ export default function UpiPaymentPanel({
   const ss = String(secondsLeft % 60).padStart(2, '0');
 
   return (
-    <div className="mt-2 space-y-3 rounded-xl border border-black/10 bg-brand-tint/60 p-4">
+    <div className="mt-2 space-y-3 rounded-xl border border-black/10 bg-white p-4">
       <p className="text-xs font-medium text-gray-600">Collect {money(amount)} by UPI, then complete the bill.</p>
 
       <div>
@@ -129,7 +135,7 @@ export default function UpiPaymentPanel({
         <select
           value={upiVia}
           onChange={e => onUpiViaChange(e.target.value as UpiVia)}
-          className="w-full cursor-pointer rounded-lg border border-black/15 bg-white px-3 py-2.5 text-sm font-semibold text-black outline-none focus:border-brand"
+          className="w-full cursor-pointer rounded-lg border border-black/15 bg-white px-3 py-2.5 text-sm font-semibold text-black outline-none focus:border-[#C9A063]"
         >
           {UPI_VIA_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
         </select>
@@ -170,7 +176,7 @@ export default function UpiPaymentPanel({
             <p>Add your shop&apos;s UPI ID in Store Settings to show a scan-to-pay QR here.</p>
             {BRAND_GPAY_NUMBER && <p className="mt-1">Meanwhile the customer can pay to the GPay number <b>{BRAND_GPAY_NUMBER}</b>.</p>}
             {onOpenSettings && (
-              <button type="button" onClick={onOpenSettings} className="mt-1.5 inline-flex items-center gap-1 font-bold text-brand hover:underline">
+              <button type="button" onClick={onOpenSettings} className="mt-1.5 inline-flex items-center gap-1 font-bold text-[#111111] hover:underline">
                 <Settings size={12} /> Open Store Settings
               </button>
             )}

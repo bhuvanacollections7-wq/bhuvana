@@ -43,6 +43,7 @@ export type ProductVariant = {
   cost: number | null; // null → use the product's cost price
   stock: number;
   barcode?: string | null; // each size / colour can carry its own code
+  lowStockAlert?: number | null; // per-variant alert level; null → product / shop default
 };
 
 export type Customer = {

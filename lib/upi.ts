@@ -97,3 +97,27 @@ export const fillUpiMessage = (
     .join('\n')
     .replace(/\{(name|amount|shop|link|upi|gpay|bill)\}/g, (_, k: string) => values[k]);
 };
+
+const QR_MINUTES_KEY = 'shop-upi-qr-minutes'
+export const DEFAULT_QR_MINUTES = 2
+
+/** How long one counter QR stays valid before a fresh reference note is made (1-60 minutes). */
+export const clampQrMinutes = (n: number) => Math.min(60, Math.max(1, Math.round(Number.isFinite(n) ? n : DEFAULT_QR_MINUTES)))
+
+export const getQrMinutes = (): number => {
+  if (typeof window === 'undefined') return DEFAULT_QR_MINUTES
+  try {
+    return clampQrMinutes(Number(window.localStorage.getItem(QR_MINUTES_KEY) || DEFAULT_QR_MINUTES))
+  } catch {
+    return DEFAULT_QR_MINUTES
+  }
+}
+
+export const setQrMinutes = (n: number) => {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(QR_MINUTES_KEY, String(clampQrMinutes(n)))
+  } catch {
+    // Ignore storage failures
+  }
+}

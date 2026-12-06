@@ -100,16 +100,16 @@ export const CreateCustomSizeModal: React.FC<CreateCustomSizeModalProps> = ({
   const numGap = parseFloat(horizontalGapMm) || 2
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#2B0A16]/75 backdrop-blur-sm p-0 sm:p-4 overflow-hidden animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4 overflow-hidden animate-in fade-in duration-150">
       <div className="absolute inset-0" onClick={onClose} />
       <div className="relative z-10 bg-white rounded-none sm:rounded-2xl max-w-2xl w-full h-[100dvh] max-h-[100dvh] sm:h-auto sm:max-h-[90vh] border-0 sm:border border-[#F3F4F6] shadow-2xl overflow-hidden flex flex-col">
         {/* Header - fixed top */}
-        <div className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-3.5 border-b border-[#C9A063]/40 bg-gradient-to-r from-brand to-brand-deep text-white shrink-0">
-          <h3 className="text-xl font-serif font-semibold tracking-normal text-white">Create Custom Size</h3>
+        <div className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-3.5 border-b border-[#C9A063]/30 bg-gradient-to-br from-brand-soft via-white to-brand-soft text-black shrink-0">
+          <h3 className="text-xl font-black tracking-tight text-black">Create Custom Size</h3>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-xl border border-black/10 bg-white flex items-center justify-center text-black hover:bg-brand hover:text-white transition-colors cursor-pointer"
           >
             <X size={16} />
           </button>
@@ -146,7 +146,7 @@ export const CreateCustomSizeModal: React.FC<CreateCustomSizeModalProps> = ({
                     placeholder="e.g. custom 50x38"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full h-9 px-3 rounded-xl border border-gray-300 bg-[#FAFAFA] text-xs font-medium text-gray-900 outline-none focus:border-brand focus:bg-white"
+                    className="w-full h-9 px-3 rounded-xl border border-gray-300 bg-[#FAFAFA] text-xs font-medium text-gray-900 outline-none focus:border-[#C9A063] focus:bg-white"
                   />
                 </div>
 
@@ -159,7 +159,7 @@ export const CreateCustomSizeModal: React.FC<CreateCustomSizeModalProps> = ({
                     name="labelsPerRow"
                     value={labelsPerRow}
                     onChange={(e) => setLabelsPerRow(Number(e.target.value))}
-                    className="w-full h-9 px-3 rounded-xl border border-gray-300 bg-[#FAFAFA] text-xs font-medium text-gray-900 outline-none focus:border-brand focus:bg-white"
+                    className="w-full h-9 px-3 rounded-xl border border-gray-300 bg-[#FAFAFA] text-xs font-medium text-gray-900 outline-none focus:border-[#C9A063] focus:bg-white"
                   >
                     <option value={1}>1</option>
                     <option value={2}>2</option>
@@ -180,7 +180,7 @@ export const CreateCustomSizeModal: React.FC<CreateCustomSizeModalProps> = ({
                     placeholder="50"
                     value={widthMm}
                     onChange={(e) => setWidthMm(e.target.value)}
-                    className="w-full h-9 px-3 rounded-xl border border-gray-300 bg-[#FAFAFA] text-xs font-medium text-gray-900 outline-none focus:border-brand focus:bg-white"
+                    className="w-full h-9 px-3 rounded-xl border border-gray-300 bg-[#FAFAFA] text-xs font-medium text-gray-900 outline-none focus:border-[#C9A063] focus:bg-white"
                   />
                 </div>
 
@@ -197,7 +197,7 @@ export const CreateCustomSizeModal: React.FC<CreateCustomSizeModalProps> = ({
                     placeholder="38"
                     value={heightMm}
                     onChange={(e) => setHeightMm(e.target.value)}
-                    className="w-full h-9 px-3 rounded-xl border border-gray-300 bg-[#FAFAFA] text-xs font-medium text-gray-900 outline-none focus:border-brand focus:bg-white"
+                    className="w-full h-9 px-3 rounded-xl border border-gray-300 bg-[#FAFAFA] text-xs font-medium text-gray-900 outline-none focus:border-[#C9A063] focus:bg-white"
                   />
                 </div>
 
@@ -213,7 +213,7 @@ export const CreateCustomSizeModal: React.FC<CreateCustomSizeModalProps> = ({
                     placeholder="2"
                     value={horizontalGapMm}
                     onChange={(e) => setHorizontalGapMm(e.target.value)}
-                    className="w-full h-9 px-3 rounded-xl border border-gray-300 bg-[#FAFAFA] text-xs font-medium text-gray-900 outline-none focus:border-brand focus:bg-white"
+                    className="w-full h-9 px-3 rounded-xl border border-gray-300 bg-[#FAFAFA] text-xs font-medium text-gray-900 outline-none focus:border-[#C9A063] focus:bg-white"
                   />
                   <p className="mt-1 text-[10px] text-gray-500 font-medium">
                     ℹ Use 0 when label size is configured in printer settings
@@ -233,7 +233,7 @@ export const CreateCustomSizeModal: React.FC<CreateCustomSizeModalProps> = ({
                     placeholder="0"
                     value={verticalGapMm}
                     onChange={(e) => setVerticalGapMm(e.target.value)}
-                    className="w-full h-9 px-3 rounded-xl border border-gray-300 bg-[#FAFAFA] text-xs font-medium text-gray-900 outline-none focus:border-brand focus:bg-white"
+                    className="w-full h-9 px-3 rounded-xl border border-gray-300 bg-[#FAFAFA] text-xs font-medium text-gray-900 outline-none focus:border-[#C9A063] focus:bg-white"
                   />
                   <p className="mt-1 text-[10px] text-gray-500 font-medium">
                     ℹ Die-cut gap between rows on the roll. Keep 0 if your printer detects the gap itself

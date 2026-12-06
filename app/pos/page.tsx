@@ -1,5 +1,7 @@
 "use client";
 
+import StockAlertSettingsModal from "@/app/components/StockAlertSettingsModal";
+import DateParts from "@/app/components/DateParts";
 import { summarizeCashflow, dedupeAdvance, allocatePayment } from "@/lib/paymentSplit";
 import { buildPaymentRows, paymentModeLabel, advancePaymentSummary, upiViaOf } from "@/lib/paymentRows";
 import ExpenseCategoryManager, { type CategoryChanges } from "@/app/components/ExpenseCategoryManager";
@@ -28,8 +30,6 @@ import {
   Zap,
   Menu,
   Printer,
-  MessageCircle,
-  FileText,
   History,
   ChevronLeft,
   ChevronRight,
@@ -62,14 +62,21 @@ import {
   Sparkles,
   Power,
   Store,
-  UserCheck,
-  ClipboardList,
   MessageSquare,
   CreditCard,
   SlidersHorizontal,
+  ScanBarcode,
+  Settings,
+  Bell,
+  BarChart3,
+  CheckCircle2,
+  UserCheck,
+  ClipboardList,
 } from "lucide-react";
 import {
   verifyPasscode,
+  setAdvanceDeliveryDate,
+  advanceOrderIdExists,
   fetchProducts,
   fetchOrders,
   fetchOrderById,
@@ -92,20 +99,19 @@ import {
   removeAdvanceOrder,
   finalizeAdvanceOrder,
   setAdvanceOrderStatus,
-  updateAdvanceDeliveryDate,
 } from "@/app/pos/actions";
 import { toast } from "@/lib/toast";
 import { Product, ProductVariant, Expense, Category, AdvanceOrderWithRelations, AdvanceOrderStatus } from "@/lib/types";
-import Attendance from "@/app/components/Attendance";
-import WorkAllocation from "@/app/components/WorkAllocation";
+import StoreSettings from "@/app/components/StoreSettings";
+import { DEFAULT_PREFS, getPrefs, PREFS_EVENT, type ShopPrefs } from "@/lib/shopPrefs";
 import Coupons from "@/app/components/Coupons";
 import OutstandingCredits from "@/app/components/OutstandingCredits";
 import LowStockAlarmModal from "@/app/components/LowStockAlarmModal";
-import OverdueTaskAlarmModal from "@/app/components/OverdueTaskAlarmModal";
 import StockAdjustmentModal from "@/app/components/StockAdjustmentModal";
 import StockMovements from "@/app/components/StockMovements";
 import Birthdays from "@/app/components/Birthdays";
-import StoreSettings from "@/app/components/StoreSettings";
+import Attendance from "@/app/components/Attendance";
+import WorkAllocation from "@/app/components/WorkAllocation";
 import UpiPaymentPanel from "@/app/components/UpiPaymentPanel";
 import type { UpiVia } from "@/lib/upi";
 import { CreateBarcodeModal } from "@/app/components/barcode/CreateBarcodeModal";
@@ -116,7 +122,7 @@ import { getCustomerProfile, saveCustomerBirthday } from "@/app/pos/birthdayActi
 import InvoiceModal from "@/app/components/InvoiceModal";
 import PrintSettingsModal from "@/app/components/PrintSettingsModal";
 import { checkCoupon, adjustProductStock } from "@/app/pos/actions";
-import { BRAND_EN, BRAND_SUBTITLE, BRAND_ADDRESS, BRAND_PHONE_DISPLAY, BRAND_LOGO, DEFAULT_SHOP_PROFILE, BRAND_BILL_TYPE, BRAND_TAX_MODE, BRAND_GST_RATE, BRAND_LOW_STOCK_ALARM, BRAND_ALARM_SOUND } from "@/lib/brand";
+import { BRAND_EN, BRAND_ADDRESS, BRAND_PHONE_DISPLAY, BRAND_LOGO, DEFAULT_SHOP_PROFILE } from "@/lib/brand";
 import { calculateTaxAndTotals, formatINR } from "@/lib/money";
 import { getOrderTotals, calculateOrderTotals, calculateBillTotals } from "@/lib/orderTotals";
 import { ORDER_STATUS } from "@/lib/orderStatus";
@@ -149,6 +155,12 @@ type OrderPaymentMode = "CASH" | "GPAY" | "SPLIT" | "CREDIT";
 
 // Shared date-window test reused by the Expenses tab and the analytics dashboard.
 type PeriodKey = "all" | "today" | "week" | "month" | "year" | "custom";
+/** Today's date as YYYY-MM-DD in local time (for date inputs). */
+const localToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
 const isDateInPeriod = (
   dateStr: string,
   period: PeriodKey,
@@ -218,14 +230,15 @@ type VariantDraft = {
   cost: string;
   stock: number | "";
   barcode: string;
+  alert: string; // per-variant low-stock alert level ("" → product default)
 };
 
 // Shared classes for the product form.
 const pfLabel =
-  "block text-[10px] font-bold text-gray-600 uppercase tracking-widest mb-1.5";
+  "block text-[9px] font-black text-black uppercase tracking-wider mb-1.5";
 const pfInput =
-  "w-full bg-white border border-gray-200 hover:border-gray-300 focus:border-brand rounded-lg px-3.5 py-2.5 text-sm font-semibold text-black focus:outline-none transition-colors shadow-xs";
-const pfHint = "text-[9px] text-gray-400 font-semibold mt-1";
+  "w-full bg-white border border-black/10 focus:border-[#C9A063] focus:ring-2 focus:ring-[#C9A063]/15 rounded-xl px-3 py-2.5 text-xs font-semibold text-black placeholder:text-black/35 focus:outline-none transition-colors";
+const pfHint = "text-[9px] text-black/45 font-semibold mt-1";
 
 const newVariantId = () =>
   `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -486,13 +499,19 @@ export default function POSBilling() {
   >("billing");
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [adjustProduct, setAdjustProduct] = useState<CatalogItem | null>(null);
+  const [adjustVariantId, setAdjustVariantId] = useState<string | null>(null);
+  const [showStockAlertSettings, setShowStockAlertSettings] = useState(false);
   const [couponCodeInput, setCouponCodeInput] = useState<string>("");
   const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; percentage: number; discountAmount: number } | null>(null);
   const [couponValidationMessage, setCouponValidationMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isValidatingCoupon, setIsValidatingCoupon] = useState<boolean>(false);
-  // Low-stock products already acknowledged; the alarm returns only when a different product runs low.
-  const [ackLowStockIds, setAckLowStockIds] = useState<string[]>([]);
-  const [inventoryStockFilter, setInventoryStockFilter] = useState<"all" | "in" | "low" | "out">("all");
+  const [alarmDismissed, setAlarmDismissed] = useState<boolean>(false);
+  // Acknowledging the alarm quiets it for this visit only: it re-arms each time Inventory is opened again.
+  const [alarmTab, setAlarmTab] = useState(activeTab);
+  if (alarmTab !== activeTab) {
+    setAlarmTab(activeTab);
+    if (activeTab === "inventory") setAlarmDismissed(false);
+  }
   const [isOnline, setIsOnline] = useState(false);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -566,12 +585,27 @@ export default function POSBilling() {
   const [completedBillData, setCompletedBillData] =
     useState<CompletedOrder | null>(null);
   const [isSubmittingOrder, setIsSubmittingOrder] = useState<boolean>(false);
+  // Billing defaults and stock-alert switches from Store Settings.
+  const [shopPrefs, setShopPrefs] = useState<ShopPrefs>(DEFAULT_PREFS);
+  useEffect(() => {
+    const apply = () => {
+      const p = getPrefs();
+      setShopPrefs(p);
+      setApplyGST(p.gstDefault);
+      setTaxMode(p.taxMode);
+      setGstPercentage(p.gstRate);
+    };
+    apply();
+    window.addEventListener(PREFS_EVENT, apply);
+    return () => window.removeEventListener(PREFS_EVENT, apply);
+  }, []);
   const [printModalData, setPrintModalData] = useState<{ id: string, type: "invoice" | "advance" } | null>(null);
   const [printPrefs, setPrintPrefs] = useState<{ paper: "thermal" | "a4", size: "58" | "80" | "a4" | "a5" }>({ paper: "thermal", size: "80" });
 
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [inventoryView, setInventoryView] = useState<"products" | "movements">("products");
   const [showBarcodeModal, setShowBarcodeModal] = useState(false);
+  const [barcodeForProductId, setBarcodeForProductId] = useState<string | null>(null);
   const [pendingBarcode, setPendingBarcode] = useState<string | null>(null);
   const [externalScannedCode, setExternalScannedCode] = useState<string | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -584,12 +618,8 @@ export default function POSBilling() {
   const [analyticsPeriod, setAnalyticsPeriod] = useState<
     "all" | "today" | "week" | "month" | "year" | "custom"
   >("all");
-  const [analyticsStartDate, setAnalyticsStartDate] = useState<string>(
-    new Date().toISOString().split("T")[0],
-  );
-  const [analyticsEndDate, setAnalyticsEndDate] = useState<string>(
-    new Date().toISOString().split("T")[0],
-  );
+  const [analyticsStartDate, setAnalyticsStartDate] = useState<string>("");
+  const [analyticsEndDate, setAnalyticsEndDate] = useState<string>("");
   const [analyticsSubTab, setAnalyticsSubTab] = useState<
     "revenue" | "today" | "products" | "coupons"
   >("revenue");
@@ -678,12 +708,8 @@ export default function POSBilling() {
   const [expensePeriod, setExpensePeriod] = useState<
     "all" | "today" | "week" | "month" | "year" | "custom"
   >("month");
-  const [expenseStartDate, setExpenseStartDate] = useState<string>(
-    new Date().toISOString().split("T")[0],
-  );
-  const [expenseEndDate, setExpenseEndDate] = useState<string>(
-    new Date().toISOString().split("T")[0],
-  );
+  const [expenseStartDate, setExpenseStartDate] = useState<string>("");
+  const [expenseEndDate, setExpenseEndDate] = useState<string>("");
   const [expenseCategoryFilter, setExpenseCategoryFilter] = useState<string>("ALL");
   // Expense categories are managed from the Expense Tracker (Manage Categories)
   const [expenseCategoryList, setExpenseCategoryList] = useState<string[]>([...DEFAULT_EXPENSE_CATEGORIES]);
@@ -931,6 +957,10 @@ export default function POSBilling() {
 
   const [isSavingCatalog, setIsSavingCatalog] = useState<boolean>(false); // guards Save Product against double-clicks
   const [inventorySearch, setInventorySearch] = useState<string>("");
+  const [showLowStockOnly, setShowLowStockOnly] = useState<boolean>(false);
+  const [inventoryCategoryFilter, setInventoryCategoryFilter] = useState<string>("ALL");
+  const [inventoryStockFilter, setInventoryStockFilter] = useState<"ALL" | "IN" | "LOW" | "OUT">("ALL");
+  const [inventoryVisibilityFilter, setInventoryVisibilityFilter] = useState<"ALL" | "SHOWN" | "HIDDEN">("ALL");
   const [isSeedingCatalog, setIsSeedingCatalog] = useState(false);
   const [seedResult, setSeedResult] = useState<string | null>(null);
 
@@ -1058,12 +1088,8 @@ export default function POSBilling() {
   const [historyPeriod, setHistoryPeriod] = useState<
     "all" | "today" | "week" | "month" | "year" | "custom"
   >("all");
-  const [historyStartDate, setHistoryStartDate] = useState<string>(
-    new Date().toISOString().split("T")[0],
-  );
-  const [historyEndDate, setHistoryEndDate] = useState<string>(
-    new Date().toISOString().split("T")[0],
-  );
+  const [historyStartDate, setHistoryStartDate] = useState<string>("");
+  const [historyEndDate, setHistoryEndDate] = useState<string>("");
   const deferredOrderSearchId = React.useDeferredValue(orderSearchId);
   const deferredOrderSearchName = React.useDeferredValue(orderSearchName);
   const deferredOrderSearchPhone = React.useDeferredValue(orderSearchPhone);
@@ -1157,9 +1183,106 @@ export default function POSBilling() {
   };
 
   // Scanned item: +1 qty if already on the bill, else fill the first empty row or add a new one.
+  // Past customers from bills and advance orders, newest visit first, for name / number suggestions in billing.
+  const [custSuggestFor, setCustSuggestFor] = useState<"name" | "phone" | null>(null);
+  const knownCustomers = useMemo(() => {
+    const map = new Map<string, { name: string; phone: string; address: string; last: string; bills: number }>();
+    const add = (nameRaw: unknown, phoneRaw: unknown, addrRaw: unknown, when: unknown) => {
+      const name = String(nameRaw || "").trim();
+      const phone = String(phoneRaw || "").replace(/\D/g, "").slice(-10);
+      if (!phone && (!name || /^(guest|walk-in customer|counter customer)$/i.test(name))) return;
+      const key = phone || `name:${name.toLowerCase()}`;
+      const last = String(when || "");
+      const cur = map.get(key);
+      if (!cur) {
+        map.set(key, { name: /^(guest|walk-in customer)$/i.test(name) ? "" : name, phone, address: String(addrRaw || "").trim(), last, bills: 1 });
+        return;
+      }
+      cur.bills += 1;
+      if (last > cur.last) {
+        cur.last = last;
+        if (name && !/^(guest|walk-in customer)$/i.test(name)) cur.name = name;
+        if (addrRaw) cur.address = String(addrRaw).trim();
+      }
+      if (!cur.name && name && !/^(guest|walk-in customer)$/i.test(name)) cur.name = name;
+      if (!cur.address && addrRaw) cur.address = String(addrRaw).trim();
+    };
+    for (const o of orders) {
+      add(o.customerName || o.customer_name, o.customerPhone || o.customer_phone || o.phone, o.customerAddress || o.customer_address, o.createdAt || o.created_at || o.date);
+    }
+    for (const a of advanceOrders as any[]) {
+      add(a.customer_name, a.customer_phone, a.customer_address, a.created_at);
+    }
+    return Array.from(map.values()).sort((x, y) => (x.last < y.last ? 1 : -1));
+  }, [orders, advanceOrders]);
+
+  const customerSuggestions = useMemo(() => {
+    if (!custSuggestFor) return [];
+    if (custSuggestFor === "phone") {
+      const q = customerPhone.replace(/\D/g, "");
+      if (q.length < 2) return [];
+      return knownCustomers.filter((c) => c.phone.includes(q) && c.phone !== q).slice(0, 6);
+    }
+    const q = customerName.trim().toLowerCase();
+    if (q.length < 1) return [];
+    return knownCustomers.filter((c) => c.name.toLowerCase().includes(q) && c.name.toLowerCase() !== q).slice(0, 6);
+  }, [custSuggestFor, customerName, customerPhone, knownCustomers]);
+
+  const pickCustomer = (c: { name: string; phone: string; address: string }) => {
+    if (c.name) setCustomerName(c.name);
+    if (c.phone) setCustomerPhone(c.phone);
+    if (c.address) setCustomerAddress(c.address);
+    setCustSuggestFor(null);
+  };
+
+  const renderCustomerSuggestions = (kind: "name" | "phone") =>
+    custSuggestFor === kind && customerSuggestions.length > 0 ? (
+      <div className="absolute left-0 right-0 top-full z-40 mt-1.5 overflow-hidden rounded-xl border border-[#C9A063]/40 bg-white shadow-[0_16px_40px_-12px_rgba(0,0,0,0.25)]">
+        <p className="border-b border-black/5 bg-brand-soft px-3 py-1.5 text-[9px] font-black uppercase tracking-wider text-brand-dark">
+          Past customers
+        </p>
+        {customerSuggestions.map((c) => (
+          <button
+            key={c.phone || c.name}
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              pickCustomer(c);
+            }}
+            className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-brand-soft/70 transition-colors cursor-pointer"
+          >
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-black text-black">{c.name || "No name"}</span>
+              <span className="block truncate text-[11px] font-semibold text-black/55">
+                {c.phone || "No number"}
+                {c.address ? ` · ${c.address}` : ""}
+              </span>
+            </span>
+            <span className="shrink-0 rounded-md bg-black/5 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-black/60">
+              {c.bills} bill{c.bills === 1 ? "" : "s"}
+            </span>
+          </button>
+        ))}
+      </div>
+    ) : null;
+
+  // Same rule as the Outstanding Credits page: a credit bill is settled once it is COMPLETED or marked paid.
+  const outstandingCreditCount = useMemo(
+    () =>
+      orders.filter((o) => {
+        const isCredit = Boolean(
+          o.is_credit ||
+            String(o.payment_mode || o.payment_method || "").toUpperCase() === "CREDIT" ||
+            o.credit_status,
+        );
+        return isCredit && String(o.status || "").toUpperCase() !== ORDER_STATUS.COMPLETED && o.credit_status !== "paid";
+      }).length,
+    [orders],
+  );
+
   const handleScannedItem = (scanned: ScannedItemPayload) => {
     setItems((prev) => {
-      const existing = prev.findIndex((i) => i.product_id === scanned.product_id);
+      const existing = prev.findIndex((i) => i.product_id === scanned.product_id && i.name === scanned.product_name);
       if (existing >= 0) {
         return prev.map((i, idx) => (idx === existing ? { ...i, qty: (Number(i.qty) || 0) + 1 } : i));
       }
@@ -1181,19 +1304,7 @@ export default function POSBilling() {
   // A scanner used on another tab asks before jumping to billing.
   useHardwareBarcodeScanner({ enabled: activeTab !== "billing", onScan: handleOffTabScan });
 
-  // Every new bill starts with the GST defaults from Store Settings (staff can still change one bill).
-  const applyBillingDefaults = () => {
-    setApplyGST(BRAND_BILL_TYPE === "gst");
-    setTaxMode(BRAND_TAX_MODE);
-    setGstPercentage(BRAND_GST_RATE);
-  };
-  useEffect(() => {
-    applyBillingDefaults();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const clearOrder = () => {
-    applyBillingDefaults();
     setItems([
       { id: Math.random().toString(), name: "", desc: "", price: 0, qty: 1 },
     ]);
@@ -1234,10 +1345,11 @@ export default function POSBilling() {
       (catItem.variants || []).map((v) => ({
         id: v.id,
         name: v.name,
-        price: v.price === null ? "" : String(v.price),
-        cost: v.cost === null ? "" : String(v.cost),
+        price: v.price !== null ? String(v.price) : catItem.price ? String(catItem.price) : "",
+        cost: v.cost !== null ? String(v.cost) : catItem.purchasePrice ? String(catItem.purchasePrice) : "",
         stock: v.stock,
         barcode: v.barcode || "",
+        alert: v.lowStockAlert ? String(v.lowStockAlert) : catItem.lowStockAlert ? String(catItem.lowStockAlert) : "",
       })),
     );
     setNewCatShowInBilling(catItem.showInBilling !== false);
@@ -1337,10 +1449,11 @@ export default function POSBilling() {
         {
           id: newVariantId(),
           name: "",
-          price: "",
-          cost: "",
+          price: newCatPrice === "" ? "" : String(newCatPrice),
+          cost: newCatCost === "" ? "" : String(newCatCost),
           stock: Number(newCatStock) || 0,
           barcode: "",
+          alert: Number(newCatLowStock) > 0 ? String(newCatLowStock) : "",
         },
       ]);
     }
@@ -1355,7 +1468,7 @@ export default function POSBilling() {
   const addVariantDraft = () =>
     setNewCatVariants((prev) => [
       ...prev,
-      { id: newVariantId(), name: "", price: "", cost: "", stock: 0, barcode: "" },
+      { id: newVariantId(), name: "", price: "", cost: "", stock: 0, barcode: "", alert: "" },
     ]);
 
   const removeVariantDraft = (id: string) =>
@@ -1385,6 +1498,7 @@ export default function POSBilling() {
             cost: v.cost.trim() === "" ? null : Number(v.cost),
             stock: Math.max(0, Math.floor(Number(v.stock) || 0)),
             barcode: v.barcode.trim() || null,
+            lowStockAlert: Number(v.alert) > 0 ? Math.floor(Number(v.alert)) : null,
           }))
       : [];
     if (newCatHasVariants && variants.length === 0) {
@@ -1396,6 +1510,24 @@ export default function POSBilling() {
       alert("Two variants have the same name. Please give each a different name.");
       return;
     }
+    const variantCodes = variants.map((v) => (v.barcode || "").trim().toUpperCase()).filter(Boolean);
+    if (new Set(variantCodes).size !== variantCodes.length) {
+      alert("Two variants have the same barcode. Each size / colour needs its own barcode.");
+      return;
+    }
+
+    // With variants, every size / colour carries its own price; the product shows the lowest.
+    if (newCatHasVariants) {
+      const noPrice = variants.find((v) => v.price === null || !(Number(v.price) > 0));
+      if (noPrice) {
+        alert(`Enter a price for "${noPrice.name}". With variants, each size / colour needs its own price.`);
+        return;
+      }
+    }
+    const lowest = (list: (number | null)[]) => {
+      const nums = list.filter((n): n is number => n !== null && Number.isFinite(n));
+      return nums.length ? Math.min(...nums) : 0;
+    };
 
     const stockQty = newCatHasVariants
       ? variants.reduce((sum, v) => sum + v.stock, 0)
@@ -1407,10 +1539,10 @@ export default function POSBilling() {
       category: newCatCategory.trim() || "General",
       gst_rate: 0,
       hsn_code: null,
-      selling_price: newCatPrice === "" ? 0 : Number(newCatPrice),
-      purchase_price: newCatCost === "" ? 0 : Number(newCatCost),
+      selling_price: newCatHasVariants ? lowest(variants.map((v) => v.price)) : newCatPrice === "" ? 0 : Number(newCatPrice),
+      purchase_price: newCatHasVariants ? lowest(variants.map((v) => v.cost)) : newCatCost === "" ? 0 : Number(newCatCost),
       stock_quantity: stockQty,
-      low_stock_alert: Math.max(0, Math.floor(Number(newCatLowStock) || 0)),
+      low_stock_alert: newCatHasVariants ? 0 : Math.max(0, Math.floor(Number(newCatLowStock) || 0)),
       barcode: newCatBarcode.trim() || null,
       name_ta: newCatNameTa.trim() || null,
       variants,
@@ -1558,23 +1690,58 @@ export default function POSBilling() {
     setCouponValidationMessage(null);
   };
 
-  const allLowStock = useMemo(() => {
-    return catalog
-      .filter((p) => typeof p.stockQuantity === 'number' && typeof p.lowStockAlert === 'number' && p.lowStockAlert > 0 && p.stockQuantity <= p.lowStockAlert)
-      .map((p) => ({
-        id: p.id,
-        name: p.name,
-        category: p.category,
-        stock: p.stockQuantity ?? 0,
-        alertLimit: p.lowStockAlert ?? 5,
-      }));
-  }, [catalog]);
+  // A product's own "Low Stock Alert" number wins; otherwise the default from Stock Alert settings applies.
+  // With a limit of 0 an item still alerts once it is out of stock.
+  const stockLimitOf = (p: CatalogItem) =>
+    (p.lowStockAlert ?? 0) > 0 ? (p.lowStockAlert as number) : shopPrefs.defaultStockLimit;
+  // A product with variants is low when any variant is at / below its own alert (else the product limit).
+  const variantIsLow = (p: CatalogItem) =>
+    (p.variants || []).some((v) => {
+      const lim = (v.lowStockAlert ?? 0) > 0 ? (v.lowStockAlert as number) : stockLimitOf(p);
+      return v.stock <= lim;
+    });
 
-  // Shown by the alarm: nothing if it is switched off in Settings or every low item was acknowledged.
+  // Money figures for a product: with variants they come from each size / colour, not the product row.
+  const variantPrice = (p: CatalogItem, v: ProductVariant) => Number(v.price ?? p.price ?? 0);
+  const variantCost = (p: CatalogItem, v: ProductVariant) => Number(v.cost ?? p.purchasePrice ?? 0);
+  const productStockValue = (p: CatalogItem) =>
+    p.variants && p.variants.length > 0
+      ? p.variants.reduce((n, v) => n + Math.max(0, v.stock) * variantPrice(p, v), 0)
+      : Math.max(0, Number(p.stockQuantity ?? 0)) * Number(p.price ?? 0);
+  const productRange = (p: CatalogItem, kind: "price" | "cost") => {
+    if (!p.variants || p.variants.length === 0) {
+      const n = Number(kind === "price" ? p.price ?? 0 : p.purchasePrice ?? 0);
+      return { min: n, max: n };
+    }
+    const list = p.variants.map((v) => (kind === "price" ? variantPrice(p, v) : variantCost(p, v)));
+    return { min: Math.min(...list), max: Math.max(...list) };
+  };
+
   const lowStockItems = useMemo(() => {
-    if (!BRAND_LOW_STOCK_ALARM) return [];
-    return allLowStock.some((p) => !ackLowStockIds.includes(p.id)) ? allLowStock : [];
-  }, [allLowStock, ackLowStockIds]);
+    if (alarmDismissed || !shopPrefs.lowStockAlarm) return [];
+    // A product with sizes / colours is listed per low variant (its own stock and alert), never as a total.
+    return catalog
+      .filter((p) => !p.id.startsWith('default-') && p.itemType !== 'service' && typeof p.stockQuantity === 'number')
+      .flatMap((p) => {
+        if (p.variants && p.variants.length > 0) {
+          return p.variants
+            .map((v) => ({ v, lim: (v.lowStockAlert ?? 0) > 0 ? (v.lowStockAlert as number) : stockLimitOf(p) }))
+            .filter(({ v, lim }) => v.stock <= lim)
+            .map(({ v, lim }) => ({
+              id: `${p.id}::${v.id}`,
+              name: `${p.name} (${v.name})`,
+              category: p.category ? `${p.category} · Size / colour: ${v.name}` : `Size / colour: ${v.name}`,
+              stock: v.stock,
+              alertLimit: lim,
+            }));
+        }
+        const lim = stockLimitOf(p);
+        return (p.stockQuantity ?? 0) <= lim
+          ? [{ id: p.id, name: p.name, category: p.category, stock: p.stockQuantity ?? 0, alertLimit: lim }]
+          : [];
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catalog, alarmDismissed, shopPrefs.lowStockAlarm, shopPrefs.defaultStockLimit]);
 
   // Suggest a GST % from the products currently in the cart (their per-product
   // default rate). Used to pre-fill the changeable GST field when a GST invoice
@@ -1592,7 +1759,7 @@ export default function POSBilling() {
         return catItem.gstRate;
       }
     }
-    return gstPercentage || BRAND_GST_RATE || 18;
+    return gstPercentage || 18;
   };
 
   // Toggle between a GST invoice and a non-GST bill. When switching a GST
@@ -1608,17 +1775,11 @@ export default function POSBilling() {
   // ADVANCE ORDERS — deposit-only holds
   // ─────────────────────────────────────────
 
-  // Format: DEP-YYYYMMDD-NNNN. Sequential-looking, unique enough for one shop.
-  // Format: DEP-YYYY-NNNNN (e.g. DEP-2026-87472); skips numbers already used by loaded advance orders.
+  // Format: DEP-YYYY-NNNNN (e.g. DEP-2026-87472). Uniqueness is checked before saving.
   const generateAdvanceOrderId = () => {
     const year = new Date().getFullYear();
-    const used = new Set(advanceOrders.map((a) => String(a.id).toUpperCase()));
-    let id = "";
-    for (let i = 0; i < 25; i++) {
-      id = `DEP-${year}-${Math.floor(10000 + Math.random() * 90000)}`;
-      if (!used.has(id)) break;
-    }
-    return id;
+    const rand = Math.floor(10000 + Math.random() * 90000);
+    return `DEP-${year}-${rand}`;
   };
 
   const openAdvanceSaveModal = () => {
@@ -1663,9 +1824,15 @@ export default function POSBilling() {
       }
     }
 
-    const advId = generateAdvanceOrderId();
     setIsSavingAdvance(true);
+    let advId = generateAdvanceOrderId();
     try {
+      // Re-roll on the rare clash with an existing deposit number.
+      for (let i = 0; i < 5; i++) {
+        const taken = await advanceOrderIdExists(advId).catch(() => false);
+        if (!taken) break;
+        advId = generateAdvanceOrderId();
+      }
       if (customerPhone.length === 10 && customerBirthday) {
         void saveCustomerBirthday({ phone: customerPhone, name: customerName, birthDate: customerBirthday });
       }
@@ -1720,7 +1887,6 @@ export default function POSBilling() {
       const receiptGstAmount = applyGST ? Number(gstAmount) || 0 : 0;
 
       // Reset billing form.
-      applyBillingDefaults();
       setItems([{ id: "1", name: "", desc: "", price: 0, qty: 1 }]);
       setCustomerName("");
       setCustomerPhone("");
@@ -2181,8 +2347,8 @@ export default function POSBilling() {
 
       // Instantly update orders history and open the completed receipt banner
       setOrders((prev) => [mappedOrder, ...prev]);
+      // Show the Bill Generated popup only; its View button opens the invoice preview.
       setCompletedBillData(mappedOrder as any);
-      setActiveInvoiceData(mappedOrder as any);
 
       // Non-blocking sync with backend database in the background
       fetchProducts()
@@ -2204,7 +2370,9 @@ export default function POSBilling() {
       setSplitCash(0);
       setSplitGpay(0);
       setPaymentMode("CASH");
-      applyBillingDefaults();
+      setApplyGST(shopPrefs.gstDefault);
+      setTaxMode(shopPrefs.taxMode);
+      setGstPercentage(shopPrefs.gstRate);
 
       return mappedOrder;
     } catch (err: any) {
@@ -3311,19 +3479,28 @@ export default function POSBilling() {
   // Inventory-derived data (pure catalog — stock tracking removed).
   const inventoryProducts = catalog.filter((c) => !c.id.startsWith("default-"));
 
-  const stockStatus = (p: { stockQuantity?: number; lowStockAlert?: number }) => {
-    const stock = p.stockQuantity ?? 0;
-    if (stock <= 0) return "out" as const;
-    if ((p.lowStockAlert ?? 0) > 0 && stock <= (p.lowStockAlert ?? 0)) return "low" as const;
-    return "in" as const;
-  };
-  const stockCounts = inventoryProducts.reduce(
-    (acc, p) => ({ ...acc, [stockStatus(p)]: acc[stockStatus(p)] + 1 }),
-    { in: 0, low: 0, out: 0 } as Record<"in" | "low" | "out", number>,
-  );
+  // Products at or below their alert limit; out of stock always counts, even with no limit set.
+  const isLowStock = (p: CatalogItem) =>
+    p.itemType !== "service" &&
+    typeof p.stockQuantity === "number" &&
+    (p.variants && p.variants.length > 0 ? variantIsLow(p) : p.stockQuantity <= stockLimitOf(p));
+  const lowStockProducts = inventoryProducts.filter(isLowStock);
+  const outOfStockCount = lowStockProducts.filter((p) => (p.stockQuantity ?? 0) <= 0).length;
 
   const filteredInventory = inventoryProducts
-    .filter((p) => inventoryStockFilter === "all" || stockStatus(p) === inventoryStockFilter)
+    .filter((p) => !showLowStockOnly || isLowStock(p))
+    .filter((p) => inventoryCategoryFilter === "ALL" || (p.category || "") === inventoryCategoryFilter)
+    .filter((p) => {
+      const q = Number(p.stockQuantity ?? 0);
+      if (inventoryStockFilter === "OUT") return q <= 0;
+      if (inventoryStockFilter === "LOW") return q > 0 && isLowStock(p);
+      if (inventoryStockFilter === "IN") return q > 0 && !isLowStock(p);
+      return true;
+    })
+    .filter((p) =>
+      inventoryVisibilityFilter === "ALL" ||
+      (inventoryVisibilityFilter === "HIDDEN" ? p.showInBilling === false : p.showInBilling !== false),
+    )
     .filter((p) => {
       if (!inventorySearch.trim()) return true;
       const q = inventorySearch.toLowerCase();
@@ -3332,7 +3509,9 @@ export default function POSBilling() {
         (p.desc || "").toLowerCase().includes(q) ||
         (p.hsnCode || "").toLowerCase().includes(q) ||
         (p.nameTa || "").toLowerCase().includes(q) ||
-        (p.barcode || "").toLowerCase().includes(q)
+        (p.barcode || "").toLowerCase().includes(q) ||
+        (p.sku || "").toLowerCase().includes(q) ||
+        (p.category || "").toLowerCase().includes(q)
       );
     })
     .sort((a, b) => {
@@ -3684,6 +3863,61 @@ export default function POSBilling() {
     document.body.removeChild(link);
   };
 
+  // Advance Orders list: period + Deposit ID / name / phone / status filters.
+  const filteredAdvanceOrders = advanceOrders.filter((a) => {
+    if (!isDateInPeriod(a.created_at, advPeriod, advStartDate, advEndDate)) return false;
+    if (advStatusFilter !== "ALL" && (a.status?.toUpperCase() ?? "PENDING") !== advStatusFilter) return false;
+    const id = advSearchQuery.trim().toLowerCase();
+    if (id && !a.id.toLowerCase().includes(id)) return false;
+    const name = advNameQuery.trim().toLowerCase();
+    if (name && !(a.customer_name || "").toLowerCase().includes(name)) return false;
+    const phone = advPhoneQuery.replace(/\D/g, "");
+    if (phone && !(a.customer_phone || "").replace(/\D/g, "").includes(phone)) return false;
+    return true;
+  });
+
+  const exportAdvanceCSV = () => {
+    if (filteredAdvanceOrders.length === 0) {
+      alert("No advance orders to export for the current filters.");
+      return;
+    }
+    const headers = ["Deposit ID", "Date", "Customer", "Phone", "Total", "Paid", "Balance", "Delivery", "Status", "Items"];
+    const rows = filteredAdvanceOrders.map((a) => {
+      const t = calculateOrderTotals({ ...a, status: a.status === "COMPLETED" ? "PENDING" : a.status, credit_status: undefined } as any);
+      return [
+        a.id,
+        new Date(a.created_at).toLocaleString("en-IN"),
+        a.customer_name,
+        a.customer_phone,
+        t.total.toFixed(2),
+        t.paid.toFixed(2),
+        t.balance.toFixed(2),
+        a.delivery_date ? String(a.delivery_date).slice(0, 10) : "",
+        a.status,
+        a.items.map((i) => `${i.quantity}x ${i.snapshot_name}`).join("; "),
+      ];
+    });
+    const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `Advance_Orders_${new Date().toISOString().split("T")[0]}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const changeAdvanceDeliveryDate = async (a: AdvanceOrderWithRelations, date: string) => {
+    if (!date) return;
+    setAdvanceOrders((prev) => prev.map((x) => (x.id === a.id ? { ...x, delivery_date: date } : x)));
+    const res = await setAdvanceDeliveryDate(a.id, date);
+    if (!res.success) {
+      alert(res.error || "Could not change the delivery date.");
+      void fetchData();
+    }
+  };
+
   const exportInventoryCSV = () => {
     if (inventoryProducts.length === 0) {
       alert("No products in inventory to export.");
@@ -3736,7 +3970,7 @@ export default function POSBilling() {
           <div className="bg-white rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.3)] border border-black/10 w-full max-w-md overflow-hidden transform animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between p-5 border-b border-black/10">
               <div className="flex items-center gap-2">
-                <Tag className="w-5 h-5 text-brand" />
+                <Tag className="w-5 h-5 text-[#111111]" />
                 <div>
                   <h3 className="text-base font-black text-black tracking-tight">
                     Manage Categories
@@ -3753,7 +3987,7 @@ export default function POSBilling() {
                   setEditCategoryName("");
                   setNewCategoryName("");
                 }}
-                className="w-8 h-8 flex items-center justify-center rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 transition-colors cursor-pointer"
+                className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border border-black/10 bg-white text-black hover:bg-brand hover:border-brand hover:text-white transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3768,8 +4002,8 @@ export default function POSBilling() {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g., Sarees, Blouses, Fabrics"
-                    className="w-full bg-white border border-gray-200 hover:border-gray-300 focus:border-brand rounded-lg px-3.5 py-2.5 text-sm font-semibold text-black focus:outline-none transition-colors shadow-xs"
+                    placeholder="e.g., Shirts, Trousers, Fabrics"
+                    className="w-full bg-white border border-gray-200 hover:border-gray-300 focus:border-[#C9A063] rounded-lg px-3.5 py-2.5 text-sm font-semibold text-black focus:outline-none transition-colors shadow-xs"
                     value={newCategoryName}
                     onChange={(e) => setNewCategoryName(e.target.value)}
                     onKeyDown={(e) => {
@@ -3780,7 +4014,7 @@ export default function POSBilling() {
                 <button
                   onClick={handleAddCategory}
                   disabled={isSavingCategory}
-                  className="py-2.5 px-4 bg-brand hover:bg-[#27272A] text-white rounded-lg font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="py-2.5 px-4 bg-brand hover:bg-brand-dark text-white rounded-lg font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {isSavingCategory ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -3807,7 +4041,7 @@ export default function POSBilling() {
                         <>
                           <input
                             type="text"
-                            className="flex-1 bg-white border border-black/15 focus:border-brand rounded-lg px-3 py-1.5 text-sm font-semibold text-black focus:outline-none"
+                            className="flex-1 bg-white border border-black/15 focus:border-[#C9A063] rounded-lg px-3 py-1.5 text-sm font-semibold text-black focus:outline-none"
                             value={editCategoryName}
                             onChange={(e) => setEditCategoryName(e.target.value)}
                             onKeyDown={(e) => {
@@ -3842,7 +4076,7 @@ export default function POSBilling() {
                               setEditingCategoryId(cat.id);
                               setEditCategoryName(cat.name);
                             }}
-                            className="text-[10px] font-bold text-brand hover:text-white hover:bg-brand border border-brand/30 px-2.5 py-1.5 rounded uppercase tracking-wider transition-colors cursor-pointer inline-flex items-center gap-1"
+                            className="text-[10px] font-bold text-[#111111] hover:text-white hover:bg-brand border border-[#C9A063]/30 px-2.5 py-1.5 rounded uppercase tracking-wider transition-colors cursor-pointer inline-flex items-center gap-1"
                           >
                             <Pencil className="w-3 h-3" /> Edit
                           </button>
@@ -3864,337 +4098,310 @@ export default function POSBilling() {
       )}
 
       {/* Catalog Modal */}
-      {showCatalogModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.3)] border border-black/10 w-full max-w-2xl overflow-hidden transform animate-in zoom-in-95 duration-200">
+      {showCatalogModal && (() => {
+        const closeCatalog = () => {
+          resetCatalogForm();
+          setEditingCatalogId(null);
+          setShowCatalogModal(false);
+        };
+        const section = (n: string, title: string, sub?: string) => (
+          <div className="mb-3 flex items-center gap-2.5">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-brand/15 text-[10px] font-black text-brand-dark">{n}</span>
+            <div>
+              <p className="text-[11px] font-black uppercase tracking-wider text-black leading-tight">{title}</p>
+              {sub && <p className="text-[10px] font-semibold text-black/45">{sub}</p>}
+            </div>
+          </div>
+        );
+        const numInput = (value: number | "", set: (v: number | "") => void, opts: { float?: boolean; placeholder?: string; disabled?: boolean } = {}) => (
+          <input
+            type="number"
+            min="0"
+            disabled={opts.disabled}
+            placeholder={opts.placeholder ?? (opts.float ? "0.00" : "0")}
+            className={`${pfInput} font-bold disabled:cursor-not-allowed disabled:bg-black/[0.03] disabled:text-black/30 disabled:placeholder:text-black/35 disabled:placeholder:font-semibold`}
+            value={value}
+            onWheel={(e) => e.currentTarget.blur()}
+            onChange={(e) => set(e.target.value === "" ? "" : opts.float ? parseFloat(e.target.value) : parseInt(e.target.value, 10))}
+          />
+        );
+        return (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-black/10 w-full max-w-3xl max-h-[92vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
             {/* Header */}
-            <div className="px-6 py-5 bg-white border-b border-black/10 flex justify-between items-center">
+            <div className="px-6 py-4 border-b border-[#C9A063]/30 bg-gradient-to-br from-brand-soft via-white to-brand-soft flex justify-between items-center shrink-0">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-brand/10 rounded-xl flex items-center justify-center text-brand">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-brand-soft via-brand to-brand text-black shadow-md shadow-[#C9A063]/20">
                   <PackagePlus className="w-5 h-5" />
-                </div>
+                </span>
                 <div>
-                  <h3 className="font-extrabold text-base text-black tracking-tight">
-                    {editingCatalogId
-                      ? "Edit Catalog Item"
-                      : "Add New Product"}
+                  <p className="text-[9px] font-black uppercase tracking-[0.3em] text-brand">Inventory</p>
+                  <h3 className="text-lg font-black text-black tracking-tight leading-tight">
+                    {editingCatalogId ? "Edit Product" : "Add New Product"}
                   </h3>
-                  <p className="text-[11px] text-gray-500 font-medium">
-                    {editingCatalogId
-                      ? "Update pricing, stock and category"
-                      : "Set pricing, stock and category for this item"}
-                  </p>
                 </div>
               </div>
               <button
-                onClick={() => {
-                  resetCatalogForm();
-                  setEditingCatalogId(null);
-                  setShowCatalogModal(false);
-                }}
-                className="w-8 h-8 flex items-center justify-center rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 transition-colors cursor-pointer"
+                onClick={closeCatalog}
+                aria-label="Close"
+                className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border border-black/10 bg-white text-black hover:bg-brand hover:border-brand hover:text-white transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Form Content */}
-            <div className="p-6 space-y-4 max-h-[78vh] overflow-y-auto bg-white">
-              <div>
-                <label className={pfLabel}>
-                  Product Name <span className="text-brand">*</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g., Designer Silk Saree / Bridal Blouse"
-                  className={`${pfInput} font-bold`}
-                  value={newCatName}
-                  onChange={(e) => setNewCatName(e.target.value)}
-                  autoFocus
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className={pfLabel}>Tamil Name (Optional)</label>
-                  <input
-                    type="text"
-                    placeholder="e.g., பட்டுப் புடவை"
-                    className={pfInput}
-                    value={newCatNameTa}
-                    onChange={(e) => setNewCatNameTa(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className={pfLabel}>Barcode (Optional)</label>
-                  <input
-                    type="text"
-                    placeholder="e.g., 8901234567"
-                    className={pfInput}
-                    value={newCatBarcode}
-                    onChange={(e) => setNewCatBarcode(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className={pfLabel}>Description / Notes (Optional)</label>
-                <input
-                  type="text"
-                  placeholder="e.g., Pure Kanjeevaram Silk, Pink & Gold Zari, Size 38"
-                  className={pfInput}
-                  value={newCatDesc}
-                  onChange={(e) => setNewCatDesc(e.target.value)}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className={pfLabel}>Category</label>
-                  <input
-                    type="text"
-                    list="catalog-category-list"
-                    placeholder="e.g., Blouses, Sarees, Fabrics"
-                    className={pfInput}
-                    value={newCatCategory}
-                    onChange={(e) => setNewCatCategory(e.target.value)}
-                  />
-                  <datalist id="catalog-category-list">
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.name} />
-                    ))}
-                  </datalist>
-                  <p className={pfHint}>
-                    Pick an existing category or type a new one (it will be added automatically)
-                  </p>
-                </div>
-                <div>
-                  <label className={pfLabel}>Low Stock Alert</label>
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="0"
-                    className={`${pfInput} font-bold`}
-                    value={newCatLowStock}
-                    onWheel={(e) => e.currentTarget.blur()}
-                    onChange={(e) =>
-                      setNewCatLowStock(
-                        e.target.value === "" ? "" : parseInt(e.target.value, 10),
-                      )
-                    }
-                  />
-                  <p className={pfHint}>
-                    Warns you in Inventory when stock falls to this level.
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
+            {/* Body */}
+            <div className="flex-1 min-h-0 overflow-y-auto bg-brand-tint p-5 space-y-4">
+              {/* 1. Basic details */}
+              <section className="rounded-2xl border border-black/10 bg-white p-4 shadow-sm">
+                {section("1", "Basic Details", "Name, category and a short note")}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="sm:col-span-2">
                     <label className={pfLabel}>
-                      Original Price (₹) <span className="text-brand">*</span>
+                      Product Name <span className="text-[#DC2626]">*</span>
                     </label>
                     <input
-                      type="number"
-                      min="0"
-                      placeholder="0.00"
+                      type="text"
+                      placeholder="e.g., Formal Shirt / Slim Fit Trouser"
                       className={`${pfInput} font-bold`}
-                      value={newCatPrice}
-                      onWheel={(e) => e.currentTarget.blur()}
-                      onChange={(e) =>
-                        setNewCatPrice(
-                          e.target.value === "" ? "" : parseFloat(e.target.value),
-                        )
-                      }
+                      value={newCatName}
+                      onChange={(e) => setNewCatName(e.target.value)}
+                      autoFocus
                     />
                   </div>
                   <div>
-                    <label className={pfLabel}>Cost Price (₹)</label>
+                    <label className={pfLabel}>Category</label>
                     <input
-                      type="number"
-                      min="0"
-                      placeholder="0.00"
-                      className={`${pfInput} font-bold`}
-                      value={newCatCost}
-                      onWheel={(e) => e.currentTarget.blur()}
-                      onChange={(e) =>
-                        setNewCatCost(
-                          e.target.value === "" ? "" : parseFloat(e.target.value),
-                        )
-                      }
+                      type="text"
+                      list="catalog-category-list"
+                      placeholder="e.g., Shirts, Trousers"
+                      className={pfInput}
+                      value={newCatCategory}
+                      onChange={(e) => setNewCatCategory(e.target.value)}
                     />
+                    <datalist id="catalog-category-list">
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.name} />
+                      ))}
+                    </datalist>
+                    <p className={pfHint}>Pick one or type a new category.</p>
+                  </div>
+                  <div>
+                    <label className={pfLabel}>Description / Notes</label>
+                    <input
+                      type="text"
+                      placeholder="e.g., Pure Linen, Navy Blue"
+                      className={pfInput}
+                      value={newCatDesc}
+                      onChange={(e) => setNewCatDesc(e.target.value)}
+                    />
+                    <p className={pfHint}>Optional.</p>
+                  </div>
+                </div>
+              </section>
+
+              {/* 2. Pricing & stock */}
+              <section className="rounded-2xl border border-black/10 bg-white p-4 shadow-sm">
+                {section("2", "Pricing & Stock", newCatHasVariants ? "With variants, price and cost are set for each size / colour below" : "Cost price is for your records only — never used in billing")}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className={newCatHasVariants ? "opacity-60" : ""}>
+                    <label className={pfLabel}>
+                      Selling Price (₹) {!newCatHasVariants && <span className="text-[#DC2626]">*</span>}
+                    </label>
+                    {newCatHasVariants
+                      ? numInput("", () => {}, { float: true, disabled: true, placeholder: "Per variant" })
+                      : numInput(newCatPrice, setNewCatPrice, { float: true })}
+                  </div>
+                  <div className={newCatHasVariants ? "opacity-60" : ""}>
+                    <label className={pfLabel}>Cost Price (₹)</label>
+                    {newCatHasVariants
+                      ? numInput("", () => {}, { float: true, disabled: true, placeholder: "Per variant" })
+                      : numInput(newCatCost, setNewCatCost, { float: true })}
                   </div>
                   <div>
                     <label className={pfLabel}>Current Stock</label>
                     {newCatHasVariants ? (
-                      <div className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm font-black text-black flex items-baseline gap-1.5">
+                      <div className="w-full rounded-xl border border-[#C9A063]/40 bg-brand-soft px-3 py-2.5 text-xs font-black text-black flex items-baseline gap-1.5">
                         {variantStockTotal}
-                        <span className="text-[9px] font-bold text-gray-400 uppercase tracking-wider">
-                          All variants
-                        </span>
+                        <span className="text-[9px] font-black uppercase tracking-wider text-brand-dark">All variants</span>
                       </div>
                     ) : (
-                      <input
-                        type="number"
-                        min="0"
-                        placeholder="0"
-                        className={`${pfInput} font-bold`}
-                        value={newCatStock}
-                        onWheel={(e) => e.currentTarget.blur()}
-                        onChange={(e) =>
-                          setNewCatStock(
-                            e.target.value === "" ? "" : parseInt(e.target.value, 10),
-                          )
-                        }
-                      />
+                      numInput(newCatStock, setNewCatStock)
                     )}
+                  </div>
+                  <div className={newCatHasVariants ? "opacity-60" : ""}>
+                    <label className={pfLabel}>Low Stock Alert</label>
+                    {newCatHasVariants
+                      ? numInput("", () => {}, { disabled: true, placeholder: "Per variant" })
+                      : numInput(newCatLowStock, setNewCatLowStock, { placeholder: String(shopPrefs.defaultStockLimit || 0) })}
                   </div>
                 </div>
                 <p className={pfHint}>
-                  Cost price is for your records only — it is never used in billing.
+                  {newCatHasVariants
+                    ? "Price, cost and stock come from the variants. Low stock alert is also set per variant."
+                    : `Low stock alert warns you in Inventory when stock falls to this level${shopPrefs.defaultStockLimit > 0 ? ` (0 uses the default of ${shopPrefs.defaultStockLimit})` : ""}.`}
                 </p>
-              </div>
+              </section>
 
-              {/* Multi-variant */}
-              <div className="border border-black/10 rounded-xl p-4">
-                <label className="flex items-start justify-between gap-3 cursor-pointer">
-                  <div>
-                    <div className="flex items-center gap-2 text-[11px] font-black text-black uppercase tracking-wider">
-                      <Tag className="w-3.5 h-3.5" /> Multi-Variant Product (Sizes, Colours, SKUs)
-                    </div>
-                    <p className="text-[10px] text-gray-500 font-medium mt-0.5">
-                      Enable if this product comes in multiple sizes (e.g. S, M, L, XL) or colours
-                    </p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    className="w-5 h-5 mt-0.5 accent-brand cursor-pointer shrink-0"
-                    checked={newCatHasVariants}
-                    onChange={(e) => toggleVariants(e.target.checked)}
-                  />
-                </label>
+              {/* 3. Variants */}
+              <section className="rounded-2xl border border-black/10 bg-white p-4 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  {section("3", "Variants", "Sizes (S, M, L, XL), colours or SKUs")}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={newCatHasVariants}
+                    onClick={() => toggleVariants(!newCatHasVariants)}
+                    className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors cursor-pointer ${newCatHasVariants ? "bg-brand" : "bg-black/15"}`}
+                  >
+                    <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${newCatHasVariants ? "left-[22px]" : "left-0.5"}`} />
+                  </button>
+                </div>
 
                 {newCatHasVariants && (
-                  <div className="mt-4 space-y-3">
-                    <div className="bg-gray-50 rounded-xl p-3 space-y-2">
-                      <div className="hidden sm:grid grid-cols-[1.4fr_0.9fr_0.9fr_0.8fr_1.1fr_auto] gap-2 px-1">
-                        {["Variant", "Price (₹)", "Cost (₹)", "Stock", "Barcode"].map((h) => (
-                          <span key={h} className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">
+                  <div className="space-y-3">
+                    <div className="rounded-xl border border-black/5 bg-brand-tint p-3 space-y-2">
+                      <div className="hidden sm:grid grid-cols-[1.4fr_0.9fr_0.9fr_0.8fr_0.9fr_auto] gap-2 px-1">
+                        {["Variant", "Price (₹)", "Cost (₹)", "Stock", "Low Stock Alert"].map((h) => (
+                          <span key={h} className="text-[9px] font-black text-black uppercase tracking-wider">
                             {h}
                           </span>
                         ))}
                         <span className="w-8" />
                       </div>
-                      {newCatVariants.map((v) => (
-                        <div
-                          key={v.id}
-                          className="grid grid-cols-2 sm:grid-cols-[1.4fr_0.9fr_0.9fr_0.8fr_1.1fr_auto] gap-2 items-center"
-                        >
-                          <input
-                            type="text"
-                            placeholder="e.g., M / Red"
-                            aria-label="Variant name"
-                            className={`${pfInput} col-span-2 sm:col-span-1`}
-                            value={v.name}
-                            onChange={(e) => updateVariantDraft(v.id, { name: e.target.value })}
-                          />
-                          <input
-                            type="number"
-                            min="0"
-                            aria-label="Variant price"
-                            placeholder={newCatPrice === "" ? "Price" : String(newCatPrice)}
-                            className={pfInput}
-                            value={v.price}
-                            onWheel={(e) => e.currentTarget.blur()}
-                            onChange={(e) => updateVariantDraft(v.id, { price: e.target.value })}
-                          />
-                          <input
-                            type="number"
-                            min="0"
-                            aria-label="Variant cost"
-                            placeholder={newCatCost === "" ? "Cost" : String(newCatCost)}
-                            className={pfInput}
-                            value={v.cost}
-                            onWheel={(e) => e.currentTarget.blur()}
-                            onChange={(e) => updateVariantDraft(v.id, { cost: e.target.value })}
-                          />
-                          <input
-                            type="number"
-                            min="0"
-                            aria-label="Variant stock"
-                            placeholder="0"
-                            className={`${pfInput} font-bold`}
-                            value={v.stock}
-                            onWheel={(e) => e.currentTarget.blur()}
-                            onChange={(e) =>
-                              updateVariantDraft(v.id, {
-                                stock: e.target.value === "" ? "" : parseInt(e.target.value, 10),
-                              })
-                            }
-                          />
-                          <input
-                            type="text"
-                            aria-label="Variant barcode"
-                            placeholder="Barcode"
-                            className={pfInput}
-                            value={v.barcode}
-                            onChange={(e) => updateVariantDraft(v.id, { barcode: e.target.value })}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => removeVariantDraft(v.id)}
-                            className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-[#DC2626] hover:bg-red-50 transition-colors cursor-pointer justify-self-end"
-                            title="Remove variant"
-                            aria-label="Remove variant"
+                      {newCatVariants.map((v) => {
+                        const own = Number(v.alert) > 0 ? Number(v.alert) : 0;
+                        const limit = own || shopPrefs.defaultStockLimit;
+                        const qty = v.stock === "" ? 0 : Number(v.stock);
+                        const state = qty <= 0 ? "out" : limit > 0 && qty <= limit ? "low" : "ok";
+                        return (
+                          <div
+                            key={v.id}
+                            className="grid grid-cols-2 sm:grid-cols-[1.4fr_0.9fr_0.9fr_0.8fr_0.9fr_auto] gap-2 items-center"
                           >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      ))}
+                            <input
+                              type="text"
+                              placeholder="e.g., M / Red"
+                              aria-label="Variant name"
+                              className={`${pfInput} col-span-2 sm:col-span-1`}
+                              value={v.name}
+                              onChange={(e) => updateVariantDraft(v.id, { name: e.target.value })}
+                            />
+                            <input
+                              type="number"
+                              min="0"
+                              aria-label="Variant price"
+                              placeholder="Price *"
+                              className={pfInput}
+                              value={v.price}
+                              onWheel={(e) => e.currentTarget.blur()}
+                              onChange={(e) => updateVariantDraft(v.id, { price: e.target.value })}
+                            />
+                            <input
+                              type="number"
+                              min="0"
+                              aria-label="Variant cost"
+                              placeholder="Cost"
+                              className={pfInput}
+                              value={v.cost}
+                              onWheel={(e) => e.currentTarget.blur()}
+                              onChange={(e) => updateVariantDraft(v.id, { cost: e.target.value })}
+                            />
+                            <div className="relative">
+                              <input
+                                type="number"
+                                min="0"
+                                aria-label="Variant stock"
+                                placeholder="0"
+                                className={`${pfInput} font-bold pr-6 ${state === "out" ? "!border-[#DC2626]/50 !bg-[#FEF2F2]" : state === "low" ? "!border-[#F59E0B]/60 !bg-[#FFFBEB]" : ""}`}
+                                value={v.stock}
+                                onWheel={(e) => e.currentTarget.blur()}
+                                onChange={(e) =>
+                                  updateVariantDraft(v.id, {
+                                    stock: e.target.value === "" ? "" : parseInt(e.target.value, 10),
+                                  })
+                                }
+                              />
+                              <span
+                                title={state === "out" ? "Out of stock" : state === "low" ? `Low stock (alert at ${limit})` : "In stock"}
+                                className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-2 w-2 rounded-full ${state === "out" ? "bg-[#DC2626]" : state === "low" ? "bg-[#F59E0B]" : "bg-[#16A34A]"}`}
+                              />
+                            </div>
+                            <input
+                              type="number"
+                              min="0"
+                              aria-label="Variant low stock alert"
+                              title="Alert when this variant's stock falls to this number. Blank uses the default in Inventory → Stock Alert."
+                              placeholder={String(shopPrefs.defaultStockLimit || 0)}
+                              className={pfInput}
+                              value={v.alert}
+                              onWheel={(e) => e.currentTarget.blur()}
+                              onChange={(e) => updateVariantDraft(v.id, { alert: e.target.value })}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => removeVariantDraft(v.id)}
+                              className="w-8 h-8 flex items-center justify-center rounded-lg bg-[#FEE2E2] text-[#DC2626] hover:bg-[#FECACA] transition-colors cursor-pointer justify-self-end"
+                              title="Remove variant"
+                              aria-label="Remove variant"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                     <button
                       type="button"
                       onClick={addVariantDraft}
-                      className="px-4 py-2.5 border border-dashed border-gray-300 hover:border-brand hover:text-brand rounded-lg text-[10px] font-bold uppercase tracking-widest text-gray-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-4 py-2.5 border border-dashed border-[#C9A063]/70 bg-white hover:bg-brand-soft rounded-xl text-[10px] font-black uppercase tracking-wider text-brand-dark inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" /> Add Variant
                     </button>
                     <p className={pfHint}>
-                      Blank price or cost uses the product&apos;s original / cost price. Product stock is the total of all variants.
+                      Barcodes for each size / colour are made from Inventory → Show variants. Each variant needs a price; cost is optional. Blank alert uses the default in Inventory → Stock Alert. The dot shows green (in stock), amber (low) or red (out). Product stock is the total of all variants.
                     </p>
                   </div>
                 )}
-              </div>
+              </section>
 
-              <label className="flex items-center gap-3 border border-black/10 rounded-xl px-4 py-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="w-5 h-5 accent-brand cursor-pointer"
-                  checked={newCatShowInBilling}
-                  onChange={(e) => setNewCatShowInBilling(e.target.checked)}
-                />
-                <span className="text-xs font-bold text-black">
-                  Active (visible in Billing Panel)
-                </span>
-              </label>
+              {/* 4. Visibility */}
+              <section className="rounded-2xl border border-black/10 bg-white p-4 shadow-sm flex items-center justify-between gap-3">
+                {section("4", "Show In Billing Panel", "Turn off to hide it from billing (it stays in Inventory)")}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={newCatShowInBilling}
+                  onClick={() => setNewCatShowInBilling(!newCatShowInBilling)}
+                  className={`relative h-6 w-11 shrink-0 rounded-full transition-colors cursor-pointer ${newCatShowInBilling ? "bg-brand" : "bg-black/15"}`}
+                >
+                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${newCatShowInBilling ? "left-[22px]" : "left-0.5"}`} />
+                </button>
+              </section>
+            </div>
 
+            {/* Footer */}
+            <div className="flex items-center justify-between gap-3 border-t border-black/10 bg-white px-5 py-3.5 shrink-0">
+              <button
+                type="button"
+                onClick={closeCatalog}
+                className="px-5 py-2.5 rounded-xl border border-black/10 text-[11px] font-black uppercase tracking-wider text-black hover:bg-black/5 transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
               <button
                 onClick={addToCatalog}
                 disabled={isSavingCatalog}
-                className="w-full py-3.5 mt-2 bg-brand hover:bg-[#27272A] text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors shadow-sm cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+                className="px-6 py-2.5 rounded-xl bg-brand hover:bg-brand-dark text-white text-[11px] font-black uppercase tracking-wider transition-colors shadow-sm cursor-pointer flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                {isSavingCatalog ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <PackagePlus className="w-4 h-4" />
-                )}
-                {editingCatalogId ? "Save Changes" : "Save Product to Catalog"}
+                {isSavingCatalog ? <Loader2 className="w-4 h-4 animate-spin" /> : <PackagePlus className="w-4 h-4" />}
+                {editingCatalogId ? "Save Changes" : "Save Product"}
               </button>
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Mobile/Tablet Sidebar Backdrop */}
       {isSidebarOpen && (
@@ -4206,25 +4413,29 @@ export default function POSBilling() {
 
       {/* Collapsible Left Sidebar */}
       <aside
-        className={`fixed lg:sticky top-0 bottom-0 left-0 bg-brand text-[#FFFFFF] flex flex-col h-screen max-h-screen shrink-0 shadow-2xl z-40 transition-all duration-300 ease-in-out ${isSidebarOpen ? "w-64 border-r border-white/20 translate-x-0" : "w-0 min-w-0 border-r-0 -translate-x-64 overflow-hidden"}`}
+        className={`fixed lg:sticky top-0 bottom-0 left-0 bg-shop text-[#FFFFFF] flex flex-col h-screen max-h-screen shrink-0 shadow-2xl z-40 transition-all duration-300 ease-in-out ${isSidebarOpen ? "w-64 border-r border-white/20 translate-x-0" : "w-0 min-w-0 border-r-0 -translate-x-64 overflow-hidden"}`}
       >
         <div className="w-64 flex flex-col h-full shrink-0 overflow-hidden relative">
           {/* Header branding - Fixed Static Header */}
           <div className="flex-shrink-0 p-5 border-b border-white/20 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <img
                 src={BRAND_LOGO}
-                alt="Bhuvana Bridal and Covering"
-                className="w-11 h-11 rounded-xl bg-brand-tint object-contain p-1 flex-shrink-0 ring-2 ring-white/70"
+                alt={BRAND_EN}
+                className="w-12 h-12 rounded-xl bg-white object-contain p-1 flex-shrink-0 ring-2 ring-white/60 shadow-md"
               />
-              <div>
-                <span className="font-black text-sm tracking-tight text-[#FFFFFF] block leading-tight">
-                  {BRAND_EN.toUpperCase()}
-                </span>
-                <span className="text-[9px] text-white/80 font-bold tracking-wider block mt-0.5">
-                  {BRAND_SUBTITLE || "Bridal Wear & Covering"}
-                </span>
-              </div>
+              {/* Wordmark: first word in white script (like the shop sign), the rest in white serif */}
+              {(() => {
+                const [first, ...rest] = BRAND_EN.trim().split(/\s+/);
+                return (
+                  <div className="min-w-0 leading-none text-white">
+                    <span className="block font-script text-[2.1rem] leading-[0.95] drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]">{first}</span>
+                    {rest.length > 0 && (
+                      <span className="mt-0.5 block truncate font-serif text-[11px] font-semibold tracking-[0.06em] text-white/90">{rest.join(" ")}</span>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Close Button Inside Sidebar (Mobile) */}
@@ -4248,7 +4459,7 @@ export default function POSBilling() {
               }}
               className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
                 activeTab === "billing"
-                  ? "bg-white text-[#27272A] shadow-md"
+                  ? "bg-white text-brand-dark shadow-md"
                   : "text-white/90 hover:bg-white/20 hover:text-white"
               }`}
             >
@@ -4264,7 +4475,7 @@ export default function POSBilling() {
               }}
               className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer relative ${
                 activeTab === "advance"
-                  ? "bg-white text-[#27272A] shadow-md"
+                  ? "bg-white text-brand-dark shadow-md"
                   : "text-white/90 hover:bg-white/20 hover:text-white"
               }`}
             >
@@ -4285,7 +4496,7 @@ export default function POSBilling() {
               }}
               className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
                 activeTab === "orders"
-                  ? "bg-white text-[#27272A] shadow-md"
+                  ? "bg-white text-brand-dark shadow-md"
                   : "text-white/90 hover:bg-white/20 hover:text-white"
               }`}
             >
@@ -4302,15 +4513,15 @@ export default function POSBilling() {
                 }}
                 className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer relative ${
                   activeTab === "outstanding_credits"
-                    ? "bg-white text-[#27272A] shadow-md"
+                    ? "bg-white text-brand-dark shadow-md"
                     : "text-white/90 hover:bg-white/20 hover:text-white"
                 }`}
               >
                 <CreditCard className="w-5 h-5 shrink-0" />
                 Outstanding Credits
-                {orders.filter((o: any) => (o.is_credit || o.payment_mode === "CREDIT" || o.credit_status) && o.credit_status !== "paid").length > 0 && (
-                  <span className="ml-auto min-w-[22px] h-[22px] px-1.5 rounded-full text-[10px] font-black flex items-center justify-center bg-white text-brand shadow-xs">
-                    {orders.filter((o: any) => (o.is_credit || o.payment_mode === "CREDIT" || o.credit_status) && o.credit_status !== "paid").length}
+                {outstandingCreditCount > 0 && (
+                  <span className="ml-auto min-w-[22px] h-[22px] px-1.5 rounded-full text-[10px] font-black flex items-center justify-center bg-white text-[#111111] shadow-xs">
+                    {outstandingCreditCount}
                   </span>
                 )}
               </button>
@@ -4325,7 +4536,7 @@ export default function POSBilling() {
                 }}
                 className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
                   activeTab === "analytics"
-                    ? "bg-white text-[#27272A] shadow-md"
+                    ? "bg-white text-brand-dark shadow-md"
                     : "text-white/90 hover:bg-white/20 hover:text-white"
                 }`}
               >
@@ -4343,7 +4554,7 @@ export default function POSBilling() {
                 }}
                 className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
                   activeTab === "inventory"
-                    ? "bg-white text-[#27272A] shadow-md"
+                    ? "bg-white text-brand-dark shadow-md"
                     : "text-white/90 hover:bg-white/20 hover:text-white"
                 }`}
               >
@@ -4361,7 +4572,7 @@ export default function POSBilling() {
                 }}
                 className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
                   activeTab === "expenses"
-                    ? "bg-white text-[#27272A] shadow-md"
+                    ? "bg-white text-brand-dark shadow-md"
                     : "text-white/90 hover:bg-white/20 hover:text-white"
                 }`}
               >
@@ -4379,7 +4590,7 @@ export default function POSBilling() {
                 }}
                 className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
                   activeTab === "coupons"
-                    ? "bg-white text-[#27272A] shadow-md"
+                    ? "bg-white text-brand-dark shadow-md"
                     : "text-white/90 hover:bg-white/20 hover:text-white"
                 }`}
               >
@@ -4397,7 +4608,7 @@ export default function POSBilling() {
                 }}
                 className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
                   activeTab === "birthdays"
-                    ? "bg-white text-[#27272A] shadow-md"
+                    ? "bg-white text-brand-dark shadow-md"
                     : "text-white/90 hover:bg-white/20 hover:text-white"
                 }`}
               >
@@ -4414,7 +4625,7 @@ export default function POSBilling() {
               }}
               className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
                 activeTab === "attendance"
-                  ? "bg-white text-[#27272A] shadow-md"
+                  ? "bg-white text-brand-dark shadow-md"
                   : "text-white/90 hover:bg-white/20 hover:text-white"
               }`}
             >
@@ -4430,7 +4641,7 @@ export default function POSBilling() {
               }}
               className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
                 activeTab === "work_allocation"
-                  ? "bg-white text-[#27272A] shadow-md"
+                  ? "bg-white text-brand-dark shadow-md"
                   : "text-white/90 hover:bg-white/20 hover:text-white"
               }`}
             >
@@ -4447,18 +4658,18 @@ export default function POSBilling() {
                 }}
                 className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
                   activeTab === "store_settings"
-                    ? "bg-white text-[#27272A] shadow-md"
+                    ? "bg-white text-brand-dark shadow-md"
                     : "text-white/90 hover:bg-white/20 hover:text-white"
                 }`}
               >
-                <SlidersHorizontal className="w-5 h-5 shrink-0" />
+                <Settings className="w-5 h-5 shrink-0" />
                 Settings
               </button>
             )}
           </nav>
 
           {/* Bottom Footer Section (Logout + Staff Badge) - Pinned to Bottom */}
-          <div className="flex-shrink-0 p-3 border-t border-white/20 mt-auto bg-brand space-y-2">
+          <div className="flex-shrink-0 p-3 border-t border-white/20 mt-auto bg-shop space-y-2">
             <button
               onClick={handleLogout}
               className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider text-white bg-white/10 hover:bg-white/25 hover:shadow-md border border-white/20 transition-all cursor-pointer"
@@ -4482,7 +4693,7 @@ export default function POSBilling() {
       {/* Main Content Area */}
       <main
         ref={mainScrollRef}
-        className="flex-1 h-screen overflow-y-auto overflow-x-hidden min-w-0 px-3 sm:px-8 lg:px-12 pt-3 pb-8 relative flex flex-col animate-in fade-in duration-300"
+        className="flex-1 h-screen overflow-y-auto overflow-x-hidden min-w-0 px-3 sm:px-8 lg:px-12 pt-3 pb-8 relative flex flex-col animate-in fade-in duration-300 bg-white"
       >
         {/* Global Top Navbar */}
         <header className="flex-shrink-0 flex flex-col sm:flex-row justify-between items-start sm:items-center py-4 border-b border-black/10 w-full mb-6 gap-4">
@@ -4493,7 +4704,7 @@ export default function POSBilling() {
                 className="w-9 h-9 bg-white border border-black/10 hover:bg-[#FFFFFF]/40 rounded-lg flex items-center justify-center transition-all shadow-sm cursor-pointer"
                 title="Open Menu"
               >
-                <Menu className="w-4.5 h-4.5 text-brand" />
+                <Menu className="w-4.5 h-4.5 text-[#111111]" />
               </button>
             )}
             <div>
@@ -4508,9 +4719,9 @@ export default function POSBilling() {
             <div className="flex items-center bg-[#FFFFFF]/60 border border-black/10 rounded-full p-1 shadow-sm">
               <button
                 onClick={() => setIsOnline(false)}
-                className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-[10px] font-bold tracking-wider transition-all uppercase cursor-pointer ${!isOnline ? "bg-[#27272A] text-[#FFFFFF] shadow-sm" : "text-[#000000] hover:text-[#000000]"}`}
+                className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-[10px] font-bold tracking-wider transition-all uppercase cursor-pointer ${!isOnline ? "bg-brand text-[#FFFFFF] shadow-sm" : "text-[#000000] hover:text-[#000000]"}`}
               >
-                <span className="w-2 h-2 rounded-full bg-[#27272A]"></span>
+                <span className="w-2 h-2 rounded-full bg-white"></span>
                 OFFLINE (POS)
               </button>
               <button
@@ -4536,19 +4747,19 @@ export default function POSBilling() {
                       Bill Generated
                     </h1>
                     <span
-                      className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${completedBillData.isGst ? "bg-brand/10 text-brand" : "bg-black/5 text-[#111827]"}`}
+                      className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${completedBillData.isGst ? "bg-brand/10 text-[#111111]" : "bg-black/5 text-[#111827]"}`}
                     >
                       {completedBillData.isGst ? "GST" : "Non-GST"}
                     </span>
                   </div>
-                  <p className="text-[11px] font-mono font-bold text-brand mt-0.5">
+                  <p className="text-sm font-mono font-black tracking-wider text-brand-dark mt-0.5">
                     #{(completedBillData as any).invoice_no || (completedBillData as any).invoiceNo || completedBillData.id}
                   </p>
                 </div>
                 <button
                   onClick={() => setCompletedBillData(null)}
                   aria-label="Close"
-                  className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-500 hover:text-black hover:bg-gray-100 transition-colors cursor-pointer"
+                  className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border border-black/10 bg-white text-black hover:bg-brand hover:border-brand hover:text-white transition-colors cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -4558,7 +4769,7 @@ export default function POSBilling() {
               <div className="bg-white rounded-xl p-4 sm:p-5 border border-black/10 shadow-xs space-y-3">
                 <div className="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest border-b border-gray-100 pb-2 flex justify-between items-center">
                   <span>Payment Receipt</span>
-                  <span className="text-[9px] font-black text-brand bg-black/5 px-2 py-0.5 rounded">
+                  <span className="text-[9px] font-black text-[#111111] bg-black/5 px-2 py-0.5 rounded">
                     {completedBillData.paymentMode === "CREDIT"
                       ? "Credit · Unpaid"
                       : (() => {
@@ -4585,13 +4796,13 @@ export default function POSBilling() {
                         row(
                           `Manual Discount${bt.discountType === "PERCENT" && bt.discountValue > 0 ? ` (${bt.discountValue}%)` : ""}`,
                           `-${money(bt.manualDiscount)}`,
-                          "text-brand",
+                          "text-[#111111]",
                         )}
                       {bt.couponDiscount > 0 &&
                         row(
                           `Coupon${(completedBillData as any).coupon_code ? ` (${(completedBillData as any).coupon_code})` : ""}`,
                           `-${money(bt.couponDiscount)}`,
-                          "text-brand",
+                          "text-[#111111]",
                         )}
                       {bt.gstAmount > 0 ? (
                         <>
@@ -4682,27 +4893,17 @@ export default function POSBilling() {
               </div>
 
               {/* Action Buttons Bar */}
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <button
                   onClick={() => setPrintModalData({ id: completedBillData.id, type: "invoice" })}
-                  className="bg-white border border-gray-300 hover:bg-gray-50 text-black py-2.5 px-3 rounded-lg font-bold text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                  className="bg-white border border-gray-300 hover:bg-gray-50 text-black h-11 px-3 rounded-xl font-black text-[10px] uppercase tracking-wider whitespace-nowrap flex items-center justify-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
                 >
-                  <Printer className="w-3.5 h-3.5 text-brand" />
+                  <Printer className="w-3.5 h-3.5 text-[#111111]" />
                   Print Receipt
                 </button>
                 <button
-                  onClick={() => {
-                    setActiveInvoiceData(completedBillData);
-                    setActiveInvoiceId(completedBillData.id);
-                  }}
-                  className="bg-white border border-gray-300 hover:bg-gray-50 text-black py-2.5 px-3 rounded-lg font-bold text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
-                >
-                  <Eye className="w-3.5 h-3.5 text-brand" />
-                  View
-                </button>
-                <button
                   onClick={() => resendWhatsApp(completedBillData)}
-                  className="bg-[#10B981] hover:bg-[#059669] text-white py-2.5 px-3 rounded-lg font-bold text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                  className="bg-[#10B981] hover:bg-[#059669] text-white h-11 px-3 rounded-xl font-black text-[10px] uppercase tracking-wider whitespace-nowrap flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"
                 >
                   <svg
                     className="w-3.5 h-3.5"
@@ -4718,7 +4919,7 @@ export default function POSBilling() {
                     setCompletedBillData(null);
                     setActiveTab("billing");
                   }}
-                  className="bg-black hover:bg-black/80 text-white py-2.5 px-3 rounded-lg font-bold text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                  className="bg-brand hover:bg-brand-dark text-white h-11 px-3 rounded-xl font-black text-[10px] uppercase tracking-wider whitespace-nowrap flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   New Sale
@@ -4771,7 +4972,7 @@ export default function POSBilling() {
                       Deposit
                     </span>
                   </div>
-                  <p className="text-[11px] font-mono font-bold text-brand mt-0.5">
+                  <p className="text-sm font-mono font-black tracking-wider text-brand-dark mt-0.5">
                     #{advanceReceipt.id}
                   </p>
                 </div>
@@ -4780,7 +4981,7 @@ export default function POSBilling() {
                     setAdvanceReceipt(null);
                     setActiveTab("advance");
                   }}
-                  className="bg-black hover:bg-black/80 text-white px-3.5 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                  className="bg-brand hover:bg-brand-dark text-white px-3.5 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   New Sale
@@ -4816,8 +5017,8 @@ export default function POSBilling() {
                     <>
                       <div className="space-y-1.5 pb-2 border-b border-dashed border-gray-200">
                         {line("Subtotal", money(bt.subtotal))}
-                        {bt.manualDiscount > 0 && line(`Manual Discount${bt.discountType === "PERCENT" && bt.discountValue > 0 ? ` (${bt.discountValue}%)` : ""}`, `-${money(bt.manualDiscount)}`, "text-brand")}
-                        {bt.couponDiscount > 0 && line(`Coupon${advanceReceipt.couponCode ? ` (${advanceReceipt.couponCode})` : ""}`, `-${money(bt.couponDiscount)}`, "text-brand")}
+                        {bt.manualDiscount > 0 && line(`Manual Discount${bt.discountType === "PERCENT" && bt.discountValue > 0 ? ` (${bt.discountValue}%)` : ""}`, `-${money(bt.manualDiscount)}`, "text-[#111111]")}
+                        {bt.couponDiscount > 0 && line(`Coupon${advanceReceipt.couponCode ? ` (${advanceReceipt.couponCode})` : ""}`, `-${money(bt.couponDiscount)}`, "text-[#111111]")}
                         {bt.gstAmount > 0 ? (
                           <>
                             {line(bt.taxMode === "exclusive" ? "Taxable Amount (before GST)" : "Taxable Amount", money(bt.taxableAmount))}
@@ -4853,7 +5054,7 @@ export default function POSBilling() {
                   onClick={() => printAdvanceReceipt(advanceReceipt.id)}
                   className="bg-white border border-gray-300 hover:bg-gray-50 text-black py-2.5 px-3 rounded-lg font-bold text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
                 >
-                  <Printer className="w-3.5 h-3.5 text-brand" />
+                  <Printer className="w-3.5 h-3.5 text-[#111111]" />
                   Print Receipt
                 </button>
                 <button
@@ -4870,7 +5071,7 @@ export default function POSBilling() {
                     setAdvanceReceipt(null);
                     setActiveTab("advance");
                   }}
-                  className="bg-black hover:bg-black/80 text-white py-2.5 px-3 rounded-lg font-bold text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                  className="bg-brand hover:bg-brand-dark text-white py-2.5 px-3 rounded-lg font-bold text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   New Sale
@@ -4900,58 +5101,67 @@ export default function POSBilling() {
                 {/* Left Column */}
                 <div className="w-full lg:w-[60%] xl:w-[65%] flex flex-col gap-6 h-auto lg:h-full">
                   {/* Customer Details */}
-                  <div className="flex-shrink-0 bg-white border border-black/10 rounded-xl p-4 sm:p-6 shadow-sm hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] transition-all duration-300 relative overflow-hidden group">
+                  <div className="flex-shrink-0 bg-white border border-black/10 rounded-xl p-4 sm:p-6 shadow-sm hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] transition-all duration-300 relative z-20 group">
                     <h2 className="text-base font-black flex items-center gap-3 text-[#000000] mb-6 tracking-tight">
-                      <User className="w-4 h-4 text-brand" />
+                      <User className="w-4 h-4 text-[#111111]" />
                       Customer Details
                     </h2>
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-6">
-                      <div>
+                      <div className="relative">
                         <label className="block text-[10px] font-bold text-[#000000] uppercase tracking-[0.15em] mb-2">
                           Customer Name
                         </label>
                         <input
                           type="text"
+                          autoComplete="off"
+                          onFocus={() => setCustSuggestFor("name")}
+                          onBlur={() => setCustSuggestFor(null)}
                           placeholder="Walk-in Customer"
-                          className="w-full bg-[#FFFFFF]/40 border border-black/10 hover:border-black/10 focus:border-brand focus:bg-white rounded-lg px-4 py-2.5 text-[#000000] text-sm font-semibold focus:outline-none transition-colors placeholder:text-[#000000] placeholder:font-normal shadow-sm"
+                          className="w-full bg-[#FFFFFF]/40 border border-black/10 hover:border-black/10 focus:border-[#C9A063] focus:bg-white rounded-lg px-4 py-2.5 text-[#000000] text-sm font-semibold focus:outline-none transition-colors placeholder:text-[#000000] placeholder:font-normal shadow-sm"
                           value={customerName}
-                          onChange={(e) => setCustomerName(e.target.value)}
+                          onChange={(e) => {
+                            setCustomerName(e.target.value);
+                            setCustSuggestFor("name");
+                          }}
                         />
+                        {renderCustomerSuggestions("name")}
                       </div>
-                      <div>
+                      <div className="relative">
                         <label className="block text-[10px] font-bold text-[#000000] uppercase tracking-[0.15em] mb-2">
                           Mobile Number (WhatsApp)
                         </label>
                         <input
                           type="tel"
+                          autoComplete="off"
+                          onFocus={() => setCustSuggestFor("phone")}
+                          onBlur={() => setCustSuggestFor(null)}
                           placeholder="Enter 10-digit number"
                           maxLength={10}
-                          className="w-full bg-[#FFFFFF]/40 border border-black/10 hover:border-black/10 focus:border-brand focus:bg-white rounded-lg px-4 py-2.5 text-[#000000] text-sm font-semibold focus:outline-none transition-colors placeholder:text-[#000000] placeholder:font-normal shadow-sm"
+                          className="w-full bg-[#FFFFFF]/40 border border-black/10 hover:border-black/10 focus:border-[#C9A063] focus:bg-white rounded-lg px-4 py-2.5 text-[#000000] text-sm font-semibold focus:outline-none transition-colors placeholder:text-[#000000] placeholder:font-normal shadow-sm"
                           value={customerPhone}
-                          onChange={(e) =>
-                            setCustomerPhone(
-                              e.target.value.replace(/\D/g, "").slice(0, 10),
-                            )
-                          }
+                          onChange={(e) => {
+                            setCustomerPhone(e.target.value.replace(/\D/g, "").slice(0, 10));
+                            setCustSuggestFor("phone");
+                          }}
                         />
+                        {renderCustomerSuggestions("phone")}
                       </div>
                       <div>
                         <label className="block text-[10px] font-bold text-[#000000] uppercase tracking-[0.15em] mb-2 flex items-center justify-between">
                           <span className="flex items-center gap-1.5">
-                            <Calendar className="w-3.5 h-3.5 text-brand" />
+                            <Calendar className="w-3.5 h-3.5 text-[#111111]" />
                             Bill Date
                           </span>
-                          <span className="text-[9px] text-brand font-extrabold uppercase">
+                          <span className="text-[9px] text-[#111111] font-extrabold uppercase">
                             Custom / Past
                           </span>
                         </label>
-                        <input
-                          type="date"
+                        <DateParts
                           max={new Date().toISOString().split("T")[0]}
-                          className="w-full bg-[#FFFFFF]/40 border border-black/10 hover:border-black/10 focus:border-brand focus:bg-white rounded-lg px-4 py-2.5 text-[#000000] text-sm font-bold focus:outline-none transition-colors cursor-pointer shadow-sm"
+                          className="w-full bg-[#FFFFFF]/40 border border-black/10 hover:border-black/10 focus:border-[#C9A063] focus:bg-white rounded-lg px-4 py-2.5 text-[#000000] text-sm font-bold focus:outline-none transition-colors cursor-pointer shadow-sm"
                           value={customOrderDate}
-                          onChange={(e) => setCustomOrderDate(e.target.value)}
+                          onChange={(v: string) => setCustomOrderDate(v)}
                         />
                       </div>
                     </div>
@@ -4960,12 +5170,11 @@ export default function POSBilling() {
                         <label className="block text-[10px] font-bold text-[#000000] uppercase tracking-[0.15em] mb-2">
                           Birthday (Optional)
                         </label>
-                        <input
-                          type="date"
+                        <DateParts
                           max={new Date().toISOString().split("T")[0]}
-                          className="w-full bg-[#FFFFFF]/40 border border-black/10 hover:border-black/10 focus:border-brand focus:bg-white rounded-lg px-4 py-2.5 text-[#000000] text-sm font-semibold focus:outline-none transition-colors cursor-pointer shadow-sm"
+                          className="w-full bg-[#FFFFFF]/40 border border-black/10 hover:border-black/10 focus:border-[#C9A063] focus:bg-white rounded-lg px-4 py-2.5 text-[#000000] text-sm font-semibold focus:outline-none transition-colors cursor-pointer shadow-sm"
                           value={customerBirthday}
-                          onChange={(e) => setCustomerBirthday(e.target.value)}
+                          onChange={(v: string) => setCustomerBirthday(v)}
                         />
                       </div>
                     </div>
@@ -4975,7 +5184,7 @@ export default function POSBilling() {
                   <div className="flex-1 bg-white border border-black/10 rounded-xl shadow-sm hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] transition-all duration-300 flex flex-col overflow-visible">
                     <div className="flex-shrink-0 flex flex-col sm:flex-row justify-between items-start sm:items-center px-4 sm:px-6 pt-4 sm:pt-6 pb-2 border-b border-transparent gap-4">
                       <h2 className="text-base font-black flex items-center gap-3 text-[#000000] tracking-tight">
-                        <Receipt className="w-4 h-4 text-brand" />
+                        <Receipt className="w-4 h-4 text-[#111111]" />
                         Order Items
                       </h2>
                       <div className="flex flex-wrap gap-2 w-full sm:w-auto justify-start sm:justify-end">
@@ -4995,12 +5204,12 @@ export default function POSBilling() {
                           }}
                           className="text-[10px] font-bold text-[#000000] bg-[#FFFFFF] hover:bg-[#FFFFFF] border border-black/10 px-4 py-2 rounded-lg uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
-                          <PackagePlus className="w-3.5 h-3.5 text-brand" />{" "}
+                          <PackagePlus className="w-3.5 h-3.5 text-[#111111]" />{" "}
                           Add To Catalog
                         </button>
                         <button
                           onClick={addItem}
-                          className="text-[10px] font-bold text-brand bg-brand/5 hover:bg-brand/10 border border-brand/20 px-4 py-2 rounded-lg uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
+                          className="text-[10px] font-bold text-[#111111] bg-brand/5 hover:bg-brand/10 border border-[#C9A063]/20 px-4 py-2 rounded-lg uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" /> Add Custom Item
                         </button>
@@ -5040,7 +5249,7 @@ export default function POSBilling() {
                               <input
                                 type="text"
                                 placeholder="Type custom item name..."
-                                className="flex-1 bg-white border border-black/10 focus:border-brand rounded-lg px-4 py-2 text-xs font-semibold text-[#000000] focus:outline-none transition-colors placeholder:text-[#000000] min-w-0"
+                                className="flex-1 bg-white border border-black/10 focus:border-[#C9A063] rounded-lg px-4 py-2 text-xs font-semibold text-[#000000] focus:outline-none transition-colors placeholder:text-[#000000] min-w-0"
                                 value={item.name}
                                 onChange={(e) =>
                                   updateItem(item.id, "name", e.target.value)
@@ -5055,7 +5264,7 @@ export default function POSBilling() {
                                   );
                                   setCatalogSearch("");
                                 }}
-                                className="flex items-center justify-center gap-1.5 border border-brand/30 bg-brand/5 text-brand hover:bg-brand/10 px-3 py-2 rounded-lg text-[10px] font-bold transition-colors uppercase tracking-wider shrink-0 cursor-pointer w-full sm:w-auto"
+                                className="flex items-center justify-center gap-1.5 border border-[#C9A063]/30 bg-brand/5 text-[#111111] hover:bg-brand/10 px-3 py-2 rounded-lg text-[10px] font-bold transition-colors uppercase tracking-wider shrink-0 cursor-pointer w-full sm:w-auto"
                               >
                                 <List className="w-3.5 h-3.5" />
                                 Catalog
@@ -5069,7 +5278,7 @@ export default function POSBilling() {
                                       <input
                                         type="text"
                                         placeholder="Search catalog items..."
-                                        className="w-full bg-white border border-black/10 focus:border-brand rounded-md px-3 py-1.5 text-xs font-semibold focus:outline-none transition-colors"
+                                        className="w-full bg-white border border-black/10 focus:border-[#C9A063] rounded-md px-3 py-1.5 text-xs font-semibold focus:outline-none transition-colors"
                                         value={catalogSearch}
                                         onChange={(e) =>
                                           setCatalogSearch(e.target.value)
@@ -5090,7 +5299,7 @@ export default function POSBilling() {
                                       onChange={(e) =>
                                         setActiveCategory(e.target.value)
                                       }
-                                      className="w-full bg-white border border-black/10 focus:border-brand rounded-md px-3 py-1.5 text-xs font-bold text-[#000000] focus:outline-none transition-colors cursor-pointer"
+                                      className="w-full bg-white border border-black/10 focus:border-[#C9A063] rounded-md px-3 py-1.5 text-xs font-bold text-[#000000] focus:outline-none transition-colors cursor-pointer"
                                     >
                                       <option value="ALL">All categories</option>
                                       {categories.map((c) => (
@@ -5168,7 +5377,7 @@ export default function POSBilling() {
                                                 )}
                                                 {catItem.price !==
                                                   undefined && (
-                                                  <span className="text-[10px] font-bold text-brand mt-0.5">
+                                                  <span className="text-[10px] font-bold text-[#111111] mt-0.5">
                                                     ₹{catItem.price}
                                                   </span>
                                                 )}
@@ -5185,7 +5394,7 @@ export default function POSBilling() {
                                                     );
                                                     setActiveCatalogRowId(null);
                                                   }}
-                                                  className="px-3 py-2.5 text-[#000000] hover:text-brand transition-colors cursor-pointer"
+                                                  className="px-3 py-2.5 text-[#000000] hover:text-[#111111] transition-colors cursor-pointer"
                                                   title="Edit item"
                                                 >
                                                   <Pencil className="w-4 h-4" />
@@ -5224,7 +5433,7 @@ export default function POSBilling() {
                                               setShowCatalogModal(true);
                                               setActiveCatalogRowId(null);
                                             }}
-                                            className="text-[10px] font-bold text-brand bg-brand/10 hover:bg-brand/20 px-3 py-1.5 rounded uppercase tracking-wider transition-colors cursor-pointer"
+                                            className="text-[10px] font-bold text-[#111111] bg-brand/10 hover:bg-brand/20 px-3 py-1.5 rounded uppercase tracking-wider transition-colors cursor-pointer"
                                           >
                                             + Add to Catalog
                                           </button>
@@ -5245,7 +5454,7 @@ export default function POSBilling() {
                                 </span>
                                 <input
                                   type="number"
-                                  className="w-full min-w-0 text-center bg-white border border-black/10 focus:border-brand rounded-lg px-2 sm:px-3 py-2 text-xs font-semibold text-[#000000] focus:outline-none transition-colors"
+                                  className="w-full min-w-0 text-center bg-white border border-black/10 focus:border-[#C9A063] rounded-lg px-2 sm:px-3 py-2 text-xs font-semibold text-[#000000] focus:outline-none transition-colors"
                                   value={item.price || ""}
                                   onChange={(e) =>
                                     updateItem(
@@ -5291,7 +5500,7 @@ export default function POSBilling() {
                               <div className="flex justify-end gap-1.5 shrink-0">
                                 <button
                                   onClick={() => removeItem(item.id)}
-                                  className="text-[#000000] hover:text-[#27272A] hover:bg-[#F4F4F5] p-2 rounded-lg border border-black/10 hover:border-transparent transition-colors flex items-center justify-center cursor-pointer"
+                                  className="text-[#000000] hover:text-brand-dark hover:bg-[#F4F4F5] p-2 rounded-lg border border-black/10 hover:border-transparent transition-colors flex items-center justify-center cursor-pointer"
                                   title="Remove Item"
                                 >
                                   <Trash2 className="w-4 h-4" />
@@ -5308,14 +5517,14 @@ export default function POSBilling() {
                 <div className="w-full lg:w-[40%] xl:w-[35%] flex flex-col shrink-0 bg-white text-[#000000] border border-black/10 rounded-2xl shadow-sm lg:sticky lg:top-28 lg:self-start transition-all duration-500 hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:-translate-y-1 overflow-hidden group">
                   <div className="p-4 sm:p-6 pb-4 border-b border-black/10 flex justify-between items-center bg-[#FFFFFF]">
                     <h2 className="text-base font-black flex items-center gap-3 text-[#000000] tracking-tight">
-                      <ShoppingBag className="w-4 h-4 text-brand" />
+                      <ShoppingBag className="w-4 h-4 text-[#111111]" />
                       Current Order
                     </h2>
                     <span
-                      className={`flex items-center gap-2 bg-white border border-black/10 px-3 py-1 rounded-full font-bold text-[9px] ${isOnline ? "text-[#00A86B]" : "text-[#27272A]"}`}
+                      className={`flex items-center gap-2 bg-white border border-black/10 px-3 py-1 rounded-full font-bold text-[9px] ${isOnline ? "text-[#00A86B]" : "text-brand-dark"}`}
                     >
                       <span
-                        className={`w-1.5 h-1.5 rounded-full ${isOnline ? "bg-[#00A86B]" : "bg-[#27272A]"}`}
+                        className={`w-1.5 h-1.5 rounded-full ${isOnline ? "bg-[#00A86B]" : "bg-brand"}`}
                       ></span>
                       {isOnline ? "ONLINE ORDER" : "OFFLINE (POS)"}
                     </span>
@@ -5329,7 +5538,7 @@ export default function POSBilling() {
                           SOURCE
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded text-[9px] font-bold tracking-widest border ${isOnline ? "border-[#00A86B] text-[#00A86B] bg-[#00A86B]/10" : "border-[#27272A] text-[#27272A] bg-[#27272A]/10"}`}
+                          className={`px-2 py-0.5 rounded text-[9px] font-bold tracking-widest border ${isOnline ? "border-[#00A86B] text-[#00A86B] bg-[#00A86B]/10" : "border-brand text-brand-dark bg-brand/10"}`}
                         >
                           {isOnline ? "ONLINE" : "OFFLINE"}
                         </span>
@@ -5369,7 +5578,7 @@ export default function POSBilling() {
                                   <span className="text-[#000000] font-semibold">
                                     {item.qty}x {item.name}
                                   </span>
-                                  <span className="font-bold text-brand">
+                                  <span className="font-bold text-[#111111]">
                                     ₹{formatINR(item.price * item.qty)}
                                   </span>
                                 </div>
@@ -5395,14 +5604,14 @@ export default function POSBilling() {
                               );
                               setSelectedCoupon("none");
                             }}
-                            className="bg-white border border-black/10 text-[#000000] rounded-lg px-3 py-2 text-xs font-bold focus:outline-none focus:border-brand cursor-pointer"
+                            className="bg-white border border-black/10 text-[#000000] rounded-lg px-3 py-2 text-xs font-bold focus:outline-none focus:border-[#C9A063] cursor-pointer"
                           >
                             <option value="fixed">₹</option>
                             <option value="percent">%</option>
                           </select>
                           <input
                             type="number"
-                            className="flex-1 text-right bg-white border border-black/10 rounded-lg px-3 py-2 text-xs font-bold text-[#000000] placeholder:text-[#000000] focus:outline-none focus:border-brand [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none min-w-0"
+                            className="flex-1 text-right bg-white border border-black/10 rounded-lg px-3 py-2 text-xs font-bold text-[#000000] placeholder:text-[#000000] focus:outline-none focus:border-[#C9A063] [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none min-w-0"
                             value={discountValue || ""}
                             onWheel={(e) => e.currentTarget.blur()}
                             onChange={(e) => {
@@ -5419,12 +5628,12 @@ export default function POSBilling() {
                         <label className="block text-[10px] font-bold text-[#000000] uppercase tracking-[0.1em] mb-1.5 flex items-center justify-between">
                           <span>Coupon Discount</span>
                           {appliedCoupon && (
-                            <span className="text-brand font-black">{appliedCoupon.code} applied</span>
+                            <span className="text-[#111111] font-black">{appliedCoupon.code} applied</span>
                           )}
                         </label>
                         {appliedCoupon ? (
-                          <div className="flex items-center justify-between p-2 rounded-lg bg-brand-tint border border-brand/30 text-xs">
-                            <span className="font-bold text-brand">{appliedCoupon.code} ({appliedCoupon.percentage}% off)</span>
+                          <div className="flex items-center justify-between p-2 rounded-lg bg-white border border-[#C9A063]/30 text-xs">
+                            <span className="font-bold text-[#111111]">{appliedCoupon.code} ({appliedCoupon.percentage}% off)</span>
                             <div className="flex items-center gap-2">
                               <span className="font-black text-[#111111]">-₹{appliedCoupon.discountAmount.toFixed(2)}</span>
                               <button
@@ -5446,7 +5655,7 @@ export default function POSBilling() {
                                 setCouponValidationMessage(null);
                               }}
                               placeholder="e.g. WELCOME10"
-                              className="flex-1 uppercase font-bold tracking-wider bg-white border border-black/10 rounded-lg px-3 py-2 text-xs text-[#000000] placeholder:text-gray-400 focus:outline-none focus:border-brand"
+                              className="flex-1 uppercase font-bold tracking-wider bg-white border border-black/10 rounded-lg px-3 py-2 text-xs text-[#000000] placeholder:text-gray-400 focus:outline-none focus:border-[#C9A063]"
                             />
                             <button
                               type="button"
@@ -5489,7 +5698,7 @@ export default function POSBilling() {
                           </span>
                         </div>
                         {appliedCoupon && (
-                          <div className="flex justify-between items-center text-xs font-semibold text-brand">
+                          <div className="flex justify-between items-center text-xs font-semibold text-[#111111]">
                             <span>Coupon Discount ({appliedCoupon.code})</span>
                             <span className="font-bold font-mono">
                               -₹{appliedCoupon.discountAmount.toFixed(2)}
@@ -5501,7 +5710,7 @@ export default function POSBilling() {
                           <span className="text-[#000000]">Delivery</span>
                           <input
                             type="number"
-                            className="w-20 text-right bg-white border border-black/10 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[#000000] placeholder:text-[#000000] focus:outline-none focus:border-brand"
+                            className="w-20 text-right bg-white border border-black/10 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[#000000] placeholder:text-[#000000] focus:outline-none focus:border-[#C9A063]"
                             value={deliveryFee || ""}
                             onWheel={(e) => e.currentTarget.blur()}
                             onChange={(e) =>
@@ -5517,7 +5726,7 @@ export default function POSBilling() {
                             <button
                               type="button"
                               onClick={() => setGstBill(false)}
-                              className={`flex-1 py-1.5 rounded-full text-[10px] font-bold tracking-wider uppercase transition-all cursor-pointer ${!applyGST ? "bg-[#111827] text-white shadow-sm" : "text-[#000000]"}`}
+                              className={`flex-1 py-1.5 rounded-full text-[10px] font-bold tracking-wider uppercase transition-all cursor-pointer ${!applyGST ? "bg-brand text-white shadow-sm" : "text-[#000000]"}`}
                             >
                               Non-GST Bill
                             </button>
@@ -5539,7 +5748,7 @@ export default function POSBilling() {
                                   onClick={() => setTaxMode("exclusive")}
                                   className={`flex-1 py-1 rounded-md text-[10px] font-bold tracking-wider uppercase transition-all cursor-pointer ${
                                     taxMode === "exclusive"
-                                      ? "bg-[#111827] text-white shadow-xs"
+                                      ? "bg-brand text-white shadow-xs"
                                       : "text-[#000000] hover:bg-black/5"
                                   }`}
                                 >
@@ -5550,7 +5759,7 @@ export default function POSBilling() {
                                   onClick={() => setTaxMode("inclusive")}
                                   className={`flex-1 py-1 rounded-md text-[10px] font-bold tracking-wider uppercase transition-all cursor-pointer ${
                                     taxMode === "inclusive"
-                                      ? "bg-[#111827] text-white shadow-xs"
+                                      ? "bg-brand text-white shadow-xs"
                                       : "text-[#000000] hover:bg-black/5"
                                   }`}
                                 >
@@ -5565,7 +5774,7 @@ export default function POSBilling() {
                                 <div className="flex items-center gap-1">
                                   <input
                                     type="number"
-                                    className="w-14 text-right bg-white border border-black/10 rounded-lg px-2 py-1 text-xs font-bold text-[#000000] focus:outline-none focus:border-brand [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                    className="w-14 text-right bg-white border border-black/10 rounded-lg px-2 py-1 text-xs font-bold text-[#000000] focus:outline-none focus:border-[#C9A063] [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                                     value={gstPercentage || ""}
                                     onChange={(e) =>
                                       setGstPercentage(
@@ -5594,7 +5803,7 @@ export default function POSBilling() {
                                 <span className="text-[#000000]">
                                   GST Total ({taxMode === "inclusive" ? `included @ ${gstPercentage || 0}%` : `+${gstPercentage || 0}% added`})
                                 </span>
-                                <span className="text-xs font-bold text-brand font-mono">
+                                <span className="text-xs font-bold text-[#111111] font-mono">
                                   ₹{gstAmount.toLocaleString("en-IN", {
                                     minimumFractionDigits: 2,
                                     maximumFractionDigits: 2,
@@ -5656,7 +5865,7 @@ export default function POSBilling() {
                         <span className="text-[#000000] uppercase tracking-wider">
                           Grand Total
                         </span>
-                        <span className="text-xl text-brand font-black font-mono">
+                        <span className="text-xl text-[#111111] font-black font-mono">
                           ₹
                           {grandTotal.toLocaleString("en-IN", {
                             minimumFractionDigits: 2,
@@ -5671,12 +5880,11 @@ export default function POSBilling() {
                           <label className="block text-xs font-bold uppercase tracking-wider text-amber-900">
                             CREDIT SALE — DUE DATE <span className="text-red-500">*</span>
                           </label>
-                          <input
-                            type="date"
+                          <DateParts
                             value={creditDueDate}
-                            onChange={(e) => setCreditDueDate(e.target.value)}
+                            onChange={(v: string) => setCreditDueDate(v)}
                             min={new Date().toISOString().split("T")[0]}
-                            className="w-full bg-white border border-amber-300 rounded-lg px-3 py-2 text-sm text-[#111111] font-medium focus:ring-2 focus:ring-brand focus:outline-none"
+                            className="w-full bg-white border border-amber-300 rounded-lg px-3 py-2 text-sm text-[#111111] font-medium focus:ring-2 focus:ring-[#C9A063] focus:outline-none"
                             required
                           />
                           <p className="text-[11px] font-medium text-amber-800 leading-tight">
@@ -5695,7 +5903,7 @@ export default function POSBilling() {
                               </label>
                               <input
                                 type="number"
-                                className="w-full bg-white border border-black/10 focus:border-brand rounded-lg px-3 py-2 text-base font-bold text-[#000000] placeholder:text-[#000000] focus:outline-none transition-colors"
+                                className="w-full bg-white border border-black/10 focus:border-[#C9A063] rounded-lg px-3 py-2 text-base font-bold text-[#000000] placeholder:text-[#000000] focus:outline-none transition-colors"
                                 value={splitCash || ""}
                                 onWheel={(e) => e.currentTarget.blur()}
                                 onChange={(e) => {
@@ -5712,7 +5920,7 @@ export default function POSBilling() {
                               </label>
                               <input
                                 type="number"
-                                className="w-full bg-white border border-black/10 focus:border-brand rounded-lg px-3 py-2 text-base font-bold text-[#000000] placeholder:text-[#000000] focus:outline-none transition-colors"
+                                className="w-full bg-white border border-black/10 focus:border-[#C9A063] rounded-lg px-3 py-2 text-base font-bold text-[#000000] placeholder:text-[#000000] focus:outline-none transition-colors"
                                 value={splitGpay || ""}
                                 onWheel={(e) => e.currentTarget.blur()}
                                 onChange={(e) => {
@@ -5728,7 +5936,7 @@ export default function POSBilling() {
                             <span className="font-bold text-[#000000] uppercase tracking-[0.05em]">
                               Total Received
                             </span>
-                            <span className="font-black text-sm text-brand font-mono">
+                            <span className="font-black text-sm text-[#111111] font-mono">
                               ₹
                               {(splitCash + splitGpay).toLocaleString("en-IN", {
                                 minimumFractionDigits: 2,
@@ -5783,7 +5991,7 @@ export default function POSBilling() {
                           </label>
                           <input
                             type="number"
-                            className="w-full bg-white border border-black/10 focus:border-brand rounded-lg px-3 py-2 text-base font-bold text-[#000000] placeholder:text-[#000000] focus:outline-none transition-colors"
+                            className="w-full bg-white border border-black/10 focus:border-[#C9A063] rounded-lg px-3 py-2 text-base font-bold text-[#000000] placeholder:text-[#000000] focus:outline-none transition-colors"
                             value={cashReceived || ""}
                             onWheel={(e) => e.currentTarget.blur()}
                             onChange={(e) =>
@@ -5801,7 +6009,7 @@ export default function POSBilling() {
                             Change Return
                           </span>
                           <span
-                            className={`font-black text-sm font-mono ${cashReceived >= grandTotal ? "text-[#00A86B]" : "text-[#27272A]"}`}
+                            className={`font-black text-sm font-mono ${cashReceived >= grandTotal ? "text-[#00A86B]" : "text-brand-dark"}`}
                           >
                             ₹
                             {Math.max(
@@ -5819,7 +6027,7 @@ export default function POSBilling() {
                       <button
                         onClick={() => completeSale()}
                         disabled={isSubmittingOrder}
-                        className={`w-full mt-2 bg-brand hover:bg-[#27272A] text-white py-3 rounded-lg font-black text-[11px] uppercase tracking-[0.1em] flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-[0_4px_14px_rgba(63,63,70,0.35)] ${
+                        className={`w-full mt-2 bg-brand hover:bg-brand-dark text-white py-3 rounded-lg font-black text-[11px] uppercase tracking-[0.1em] flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-[0_4px_14px_rgba(63,63,70,0.35)] ${
                           isSubmittingOrder
                             ? "opacity-60 cursor-not-allowed"
                             : "cursor-pointer"
@@ -5867,7 +6075,7 @@ export default function POSBilling() {
                   <h3 className="text-lg font-black text-[#000000] tracking-tight">Save as Advance Order</h3>
                   <p className="text-[10px] font-bold text-[#B45309] mt-0.5 uppercase tracking-wider">Not counted as revenue until fully paid</p>
                 </div>
-                <button onClick={() => setShowAdvanceSaveModal(false)} className="text-black hover:bg-black/5 w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer">
+                <button onClick={() => setShowAdvanceSaveModal(false)} className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border border-black/10 bg-white text-black hover:bg-brand hover:border-brand hover:text-white transition-colors cursor-pointer">
                   <X className="w-4 h-4" />
                 </button>
               </div>
@@ -5943,10 +6151,9 @@ export default function POSBilling() {
 
                 <div>
                   <label className="block text-[10px] font-bold text-[#000000] uppercase tracking-wider mb-1.5">Expected Delivery Date</label>
-                  <input
-                    type="date"
+                  <DateParts
                     value={advDeliveryDate}
-                    onChange={(e) => setAdvDeliveryDate(e.target.value)}
+                    onChange={(v: string) => setAdvDeliveryDate(v)}
                     className="w-full bg-white border border-black/15 focus:border-[#F59E0B] rounded-lg px-3 py-2 text-sm font-bold text-black focus:outline-none"
                   />
                 </div>
@@ -5992,14 +6199,14 @@ export default function POSBilling() {
                       {/* Header */}
                       <div className="flex justify-between items-start pb-3 border-b border-black/10">
                         <div>
-                          <p className="text-[11px] font-mono font-bold text-[#1e3a8a]">{selectedAdvance.id}</p>
+                          <p className="text-sm font-mono font-black tracking-wider text-brand-dark">{selectedAdvance.id}</p>
                           <h3 className="text-xl font-black text-black tracking-tight mt-0.5">
                             Receive Remaining Payment
                           </h3>
                         </div>
                         <button
                           onClick={closeAdvanceDialog}
-                          className="text-black hover:bg-black/5 w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors"
+                          className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border border-black/10 bg-white text-black hover:bg-brand hover:border-brand hover:text-white transition-colors cursor-pointer"
                         >
                           <X className="w-4 h-4" />
                         </button>
@@ -6169,10 +6376,10 @@ export default function POSBilling() {
                 <div className="space-y-3">
                   <div className="flex justify-between items-center pb-3 border-b border-black/10">
                     <div>
-                      <p className="text-[11px] font-mono font-bold text-brand">{selectedAdvance.id}</p>
+                      <p className="text-sm font-mono font-black tracking-wider text-brand-dark">{selectedAdvance.id}</p>
                       <h3 className="text-lg font-black text-[#000000] tracking-tight">Advance Order Details</h3>
                     </div>
-                    <button onClick={closeAdvanceDialog} className="text-black hover:bg-black/5 w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer">
+                    <button onClick={closeAdvanceDialog} className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border border-black/10 bg-white text-black hover:bg-brand hover:border-brand hover:text-white transition-colors cursor-pointer">
                       <X className="w-4 h-4" />
                     </button>
                   </div>
@@ -6224,7 +6431,7 @@ export default function POSBilling() {
                               <span>₹{selTotals.subtotal.toFixed(2)}</span>
                             </div>
                             {selTotals.discount > 0 && (
-                              <div className="flex justify-between text-brand font-bold">
+                              <div className="flex justify-between text-[#111111] font-bold">
                                 <span>{selTotals.discountType === "PERCENT" ? `Discount (${selTotals.discountValue}%)` : "Manual Discount"}</span>
                                 <span>-₹{selTotals.discount.toFixed(2)}</span>
                               </div>
@@ -6269,33 +6476,6 @@ export default function POSBilling() {
                     </div>
                   )}
 
-                  <div className="pt-3 border-t border-black/10 grid grid-cols-2 gap-2">
-                    <button
-                      onClick={() => printAdvanceReceipt(selectedAdvance.id)}
-                      className="bg-white border border-gray-300 hover:bg-gray-50 text-black py-2.5 px-3 rounded-lg font-bold text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                    >
-                      <Printer className="w-3.5 h-3.5 text-brand" />
-                      Print Receipt
-                    </button>
-                    <button
-                      onClick={() =>
-                        shareAdvanceReceiptWhatsApp({
-                          id: selectedAdvance.id,
-                          customerName: selectedAdvance.customer_name || "Guest",
-                          customerPhone: selectedAdvance.customer_phone,
-                          total: Number(selectedAdvance.total_amount) || 0,
-                          deposit: Number(selectedAdvance.deposit_amount) || 0,
-                          balance: balanceRemaining(selectedAdvance),
-                        })
-                      }
-                      className="bg-[#10B981] hover:bg-[#059669] text-white py-2.5 px-3 rounded-lg font-bold text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                    >
-                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 0 0-.57-.012c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z" />
-                    </svg>
-                    Share Receipt
-                  </button>
-                </div>
               </div>
             )}
           </div>
@@ -6303,355 +6483,310 @@ export default function POSBilling() {
       )}
 
         {/* ── Advance Orders tab ─────────────────────────────────── */}
-        {activeTab === "advance" && (() => {
-          // Period + search filters (deposit ID, customer name, phone, status)
-          const periodOrders = advanceOrders.filter((a) => isDateInPeriod(a.created_at, advPeriod, advStartDate, advEndDate));
-          const idQ = advSearchQuery.trim().toLowerCase();
-          const nameQ = advNameQuery.trim().toLowerCase();
-          const phoneQ = advPhoneQuery.replace(/\D/g, "");
-          const filteredAdv = periodOrders.filter((a) => {
-            if (advStatusFilter !== "ALL" && (a.status?.toUpperCase() ?? "PENDING") !== advStatusFilter) return false;
-            if (idQ && !a.id.toLowerCase().includes(idQ)) return false;
-            if (nameQ && !a.customer_name.toLowerCase().includes(nameQ)) return false;
-            if (phoneQ && !(a.customer_phone || "").replace(/\D/g, "").includes(phoneQ)) return false;
-            return true;
-          });
-          const outstanding = periodOrders
-            .filter((a) => a.status === "PENDING" || a.status === "READY")
-            .reduce((acc, a) => acc + calculateOrderTotals(a).balance, 0);
-          const readyCount = periodOrders.filter((a) => a.status === "READY").length;
-          const completedCount = periodOrders.filter((a) => a.status === "COMPLETED").length;
-          // Paid/Balance stay static: ignore the COMPLETED auto-settle override
-          const rowTotalsOf = (a: AdvanceOrderWithRelations) =>
-            calculateOrderTotals({ ...a, status: a.status === "COMPLETED" ? "PENDING" : a.status, credit_status: undefined } as any);
-          const inr = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-          const exportAdvanceCsv = () => {
-            const esc = (v: unknown) => {
-              const s = String(v ?? "");
-              return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-            };
-            const rows = [
-              ["Deposit ID", "Date", "Time", "Customer", "Mobile", "Items", "Total (₹)", "Paid (₹)", "Balance (₹)", "Delivery", "Status"],
-              ...filteredAdv.map((a) => {
-                const t = rowTotalsOf(a);
-                const d = new Date(a.created_at);
-                return [
-                  a.id,
-                  d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
-                  d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }),
-                  a.customer_name,
-                  a.customer_phone,
-                  a.items.map((i) => `${i.quantity}x ${i.snapshot_name}`).join("; "),
-                  t.total.toFixed(2),
-                  t.paid.toFixed(2),
-                  t.balance.toFixed(2),
-                  a.delivery_date ? String(a.delivery_date).slice(0, 10) : "",
-                  a.status,
-                ];
-              }),
-            ];
-            const url = URL.createObjectURL(new Blob(["﻿" + rows.map((r) => r.map(esc).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = `advance-orders-${new Date().toISOString().slice(0, 10)}.csv`;
-            link.click();
-            URL.revokeObjectURL(url);
-          };
-
-          const changeDelivery = async (a: AdvanceOrderWithRelations, date: string) => {
-            if (!date) return;
-            setAdvanceOrders((prev) => prev.map((x) => (x.id === a.id ? { ...x, delivery_date: date } : x)));
-            const res = await updateAdvanceDeliveryDate(a.id, date);
-            if (!res.success) {
-              alert(res.error || "Could not change the delivery date.");
-              await fetchData();
-            }
-          };
-
-          const statusPill: Record<string, string> = {
-            PENDING: "bg-[#FEF3C7] text-[#92400E] border-[#F59E0B]/40",
-            READY: "bg-[#DBEAFE] text-[#1E3A8A] border-[#2563EB]/40",
-            COMPLETED: "bg-[#DCFCE7] text-[#166534] border-[#16A34A]/40",
-            CANCELLED: "bg-[#F4F4F5] text-[#52525B] border-black/10",
-          };
-          const iconBtn = "flex items-center justify-center w-8 h-8 rounded-lg transition-colors cursor-pointer shrink-0";
-
-          return (
-            <div className="flex-1 flex flex-col max-w-[1400px] mx-auto w-full pb-8 pr-2 animate-in fade-in duration-300">
-              {/* Header: title, period, date range, export */}
-              <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
-                <div>
-                  <h2 className="text-[28px] font-black text-[#000000] tracking-tight leading-tight">Advance Orders</h2>
-                  <p className="text-xs text-[#000000] font-semibold mt-1">Manage deposits and collect balances</p>
-                </div>
-                <button
-                  onClick={exportAdvanceCsv}
-                  disabled={filteredAdv.length === 0}
-                  className="flex items-center gap-1.5 rounded-xl border-2 border-brand bg-white px-4 py-2 text-[11px] font-black uppercase tracking-wider text-brand hover:bg-brand-soft disabled:opacity-40 cursor-pointer"
-                >
-                  <Download className="w-4 h-4" /> Export CSV
-                </button>
+        {activeTab === "advance" && (
+          <div className="flex-1 flex flex-col max-w-[1400px] mx-auto w-full pb-8 pr-2 animate-in fade-in duration-300">
+            {/* Header */}
+            <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 mb-6">
+              <div>
+                <h2 className="text-[28px] font-black text-black tracking-tight leading-tight whitespace-nowrap">Advance Orders</h2>
+                <p className="text-xs text-black/70 font-semibold mt-1">Manage deposits and collect balances</p>
               </div>
-              <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 mb-6">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="flex flex-wrap items-center bg-white border border-black/10 rounded-xl p-1 gap-1 shadow-sm">
-                    <span className="text-[9px] font-bold text-[#000000] uppercase tracking-wider px-2">Period:</span>
-                    {([["all", "All Time"], ["today", "Today"], ["week", "This Week"], ["month", "This Month"], ["year", "This Year"]] as const).map(([p, label]) => (
+
+              <div className="flex flex-wrap 2xl:flex-nowrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
+                <div className="flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl p-1.5 gap-0.5 shadow-xs max-w-full">
+                  <span className="text-[9px] font-black text-black uppercase tracking-wider px-2">Period:</span>
+                  {(["all", "today", "week", "month", "year"] as const).map((p) => {
+                    const label = p === "all" ? "All Time" : p === "today" ? "Today" : p === "week" ? "This Week" : p === "month" ? "This Month" : "This Year";
+                    const active = advPeriod === p;
+                    return (
                       <button
                         key={p}
-                        onClick={() => { setAdvPeriod(p); setAdvStartDate(""); setAdvEndDate(""); }}
-                        className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                          advPeriod === p ? "bg-brand text-white shadow-sm" : "text-[#000000] hover:bg-brand-soft"
+                        onClick={() => {
+                          setAdvPeriod(p);
+                          setAdvStartDate("");
+                          setAdvEndDate("");
+                        }}
+                        className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer ${
+                          active ? "bg-brand text-white shadow-sm" : "text-black hover:bg-black/5"
                         }`}
                       >
                         {label}
                       </button>
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap items-center bg-white border border-black/10 rounded-xl px-3 py-1.5 gap-3 shadow-sm">
-                    <label className="flex items-center gap-1.5">
-                      <span className="text-[9px] font-bold uppercase tracking-wider text-[#000000]">From:</span>
-                      <input type="date" value={advStartDate} onChange={(e) => { setAdvPeriod("custom"); setAdvStartDate(e.target.value); }}
-                        className="text-xs font-bold bg-transparent outline-none cursor-pointer text-[#000000] w-[118px]" />
-                    </label>
-                    <label className="flex items-center gap-1.5">
-                      <span className="text-[9px] font-bold uppercase tracking-wider text-[#000000]">To:</span>
-                      <input type="date" value={advEndDate} onChange={(e) => { setAdvPeriod("custom"); setAdvEndDate(e.target.value); }}
-                        className="text-xs font-bold bg-transparent outline-none cursor-pointer text-[#000000] w-[118px]" />
-                    </label>
-                  </div>
-                  {(advStartDate || advEndDate) && (
-                    <button
-                      onClick={() => { setAdvPeriod("all"); setAdvStartDate(""); setAdvEndDate(""); }}
-                      className="text-[11px] font-bold text-brand hover:underline cursor-pointer"
-                    >
-                      Clear dates
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Summary cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-                {[
-                  { label: "Outstanding Balance", value: inr(outstanding), Icon: IndianRupee, tile: "bg-[#FEE2E2] text-[#DC2626]" },
-                  { label: "Ready for Collection", value: String(readyCount), Icon: Package, tile: "bg-[#DBEAFE] text-[#2563EB]" },
-                  { label: "Completed Deposits", value: String(completedCount), Icon: Check, tile: "bg-[#DCFCE7] text-[#16A34A]" },
-                ].map((c) => (
-                  <div key={c.label} className="bg-white border border-black/10 rounded-2xl px-5 py-4 shadow-sm flex justify-between items-center">
-                    <div>
-                      <p className="text-[10px] font-black text-brand-dark uppercase tracking-wider">{c.label}</p>
-                      <p className="mt-1 text-2xl font-black text-black">{c.value}</p>
-                    </div>
-                    <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${c.tile}`}>
-                      <c.Icon className="w-5 h-5" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Search fields */}
-              <div className="bg-white border border-black/10 rounded-2xl p-4 mb-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <label className="block">
-                  <span className="mb-1.5 block text-[10px] font-black uppercase tracking-wider text-[#000000]">Search Deposit ID</span>
-                  <div className="relative">
-                    <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input value={advSearchQuery} onChange={(e) => setAdvSearchQuery(e.target.value)} placeholder="e.g. DEP-..."
-                      className="w-full bg-white border border-black/10 rounded-lg pl-9 pr-3 py-2 text-xs font-semibold focus:outline-none focus:border-brand" />
-                  </div>
-                </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-[10px] font-black uppercase tracking-wider text-[#000000]">Customer Name</span>
-                  <input value={advNameQuery} onChange={(e) => setAdvNameQuery(e.target.value)} placeholder="Search name..."
-                    className="w-full bg-white border border-black/10 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:border-brand" />
-                </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-[10px] font-black uppercase tracking-wider text-[#000000]">Customer Phone</span>
-                  <input value={advPhoneQuery} onChange={(e) => setAdvPhoneQuery(e.target.value)} placeholder="Search phone..." inputMode="numeric"
-                    className="w-full bg-white border border-black/10 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:border-brand" />
-                </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-[10px] font-black uppercase tracking-wider text-[#000000]">Order Status</span>
-                  <select value={advStatusFilter} onChange={(e) => setAdvStatusFilter(e.target.value as "ALL" | AdvanceOrderStatus)}
-                    className="w-full bg-white border border-black/10 rounded-lg px-3 py-2 text-xs font-bold focus:outline-none focus:border-brand cursor-pointer">
-                    <option value="ALL">All Statuses</option>
-                    <option value="PENDING">Pending</option>
-                    <option value="READY">Ready</option>
-                    <option value="COMPLETED">Completed</option>
-                    <option value="CANCELLED">Cancelled</option>
-                  </select>
-                </label>
-              </div>
-
-              {/* Table */}
-              <div className="bg-white border border-black/10 rounded-2xl shadow-sm overflow-hidden">
-                <div className="hidden lg:grid grid-cols-[1.25fr_1fr_1.3fr_1.1fr_1fr_1.05fr_2fr] gap-3 px-5 py-3.5 border-b border-black/10 text-[10px] font-black uppercase tracking-wider text-[#000000]">
-                  <span>Deposit ID</span>
-                  <span>Date &amp; Time</span>
-                  <span>Customer Name</span>
-                  <span>Mobile Number</span>
-                  <span>Total Due</span>
-                  <span>Delivery</span>
-                  <span className="text-right">Status</span>
-                </div>
-
-                {filteredAdv.length === 0 ? (
-                  <div className="p-10 text-center text-xs font-bold text-gray-500">
-                    {advanceOrders.length === 0 ? "No advance orders yet. Save one from the billing panel." : "No advance orders match these filters."}
-                  </div>
-                ) : (
-                  filteredAdv.map((a) => {
-                    const t = rowTotalsOf(a);
-                    const created = new Date(a.created_at);
-                    const locked = a.status === "COMPLETED" || a.status === "CANCELLED";
-                    return (
-                      <div key={a.id} className="grid grid-cols-1 lg:grid-cols-[1.25fr_1fr_1.3fr_1.1fr_1fr_1.05fr_2fr] gap-3 px-5 py-4 border-b border-black/5 last:border-0 items-center text-xs hover:bg-brand-tint/60">
-                        {/* Deposit ID */}
-                        <p className="font-mono font-bold text-[12px] text-black break-all">{a.id}</p>
-
-                        {/* Date & Time */}
-                        <div>
-                          <p className="font-black text-black">{created.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</p>
-                          <p className="text-[10px] font-semibold text-gray-500">{created.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true })}</p>
-                        </div>
-
-                        {/* Customer */}
-                        <div className="min-w-0">
-                          <p className="font-black text-black truncate">{a.customer_name || "Guest"}</p>
-                          {a.items.length > 0 && (
-                            <p className="text-[10px] font-semibold text-gray-500 truncate" title={a.items.map((i) => `${i.quantity}× ${i.snapshot_name}`).join(", ")}>
-                              {a.items[0].quantity}× {a.items[0].snapshot_name}{a.items.length > 1 ? ` +${a.items.length - 1} more` : ""}
-                            </p>
-                          )}
-                        </div>
-
-                        {/* Mobile */}
-                        <p className="font-mono font-bold text-black">{a.customer_phone || "—"}</p>
-
-                        {/* Total due */}
-                        <div>
-                          <p className="text-sm font-black text-brand">{inr(t.total)}</p>
-                          <p className="text-[10px] font-bold text-[#16A34A]">Paid {inr(t.paid)}</p>
-                          <p className="text-[10px] font-bold text-[#DC2626]">Balance {inr(t.balance)}</p>
-                        </div>
-
-                        {/* Delivery (editable until the order is closed) */}
-                        <div>
-                          <input
-                            type="date"
-                            value={a.delivery_date ? String(a.delivery_date).slice(0, 10) : ""}
-                            disabled={locked}
-                            onChange={(e) => void changeDelivery(a, e.target.value)}
-                            title={locked ? "Delivery date is locked once the order is closed" : "Change the delivery date"}
-                            className="w-full max-w-[140px] rounded-lg border border-black/10 bg-white px-2 py-1.5 text-[11px] font-bold text-black outline-none focus:border-brand disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500"
-                          />
-                        </div>
-
-                        {/* Status + actions */}
-                        <div className="flex flex-col items-start lg:items-end gap-2">
-                          <div className="flex items-center gap-2">
-                            {a.status === "COMPLETED" && a.finalized_order_id && (
-                              <span className="font-mono text-[9px] font-bold text-gray-500">{a.finalized_order_id.replace(/^#/, "")}</span>
-                            )}
-                            <select
-                              value={a.status}
-                              disabled={a.status === "COMPLETED"}
-                              onChange={async (e) => {
-                                if (a.status === "COMPLETED") return; // frozen: Completed is final
-                                const next = e.target.value as AdvanceOrderStatus;
-                                if (next === "COMPLETED") {
-                                  // Settles the balance through the Receive Balance popup, which then locks the row.
-                                  openReceiveBalance(a);
-                                  return;
-                                }
-                                if (next === "CANCELLED" && !confirm(`Cancel advance order ${a.id}? The deposit is treated as forfeit/refunded outside the system.`)) return;
-                                try {
-                                  setAdvanceOrders((prev) => prev.map((item) => (item.id === a.id ? { ...item, status: next } : item)));
-                                  await setAdvanceOrderStatus(a.id, next);
-                                  await fetchData();
-                                } catch (err) {
-                                  console.error("Status update failed:", err);
-                                  alert("Could not update the order status.");
-                                }
-                              }}
-                              className={`rounded-lg border px-2.5 py-1 text-[10px] font-black uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-brand/30 ${
-                                a.status === "COMPLETED" ? "cursor-not-allowed appearance-none" : "cursor-pointer"
-                              } ${statusPill[a.status] || statusPill.PENDING}`}
-                            >
-                              <option value="PENDING">Pending</option>
-                              <option value="READY">Ready</option>
-                              <option value="COMPLETED">Completed</option>
-                              <option value="CANCELLED">Cancelled</option>
-                            </select>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              onClick={() => shareAdvanceReceiptWhatsApp({ id: a.id, customerName: a.customer_name, customerPhone: a.customer_phone, total: t.total, deposit: t.paid, balance: t.balance })}
-                              title="Send on WhatsApp" className={`${iconBtn} bg-[#10B981]/10 hover:bg-[#10B981]/20 text-[#10B981]`}>
-                              <MessageCircle className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => {
-                                if (a.status === "COMPLETED" && a.finalized_order_id) {
-                                  const clean = a.finalized_order_id.replace(/^#/, "");
-                                  const found = orders.find((o) => o.id === a.finalized_order_id || o.id === clean || (o.id && o.id.includes(clean)));
-                                  setActiveInvoiceData(found ? normalizeOrder(found) : normalizeOrder(a));
-                                  setActiveInvoiceId(a.finalized_order_id);
-                                } else {
-                                  setActiveInvoiceData(normalizeOrder(a));
-                                  setActiveInvoiceId(a.id);
-                                }
-                              }}
-                              title="View invoice" className={`${iconBtn} bg-brand-soft hover:bg-brand/15 text-brand`}>
-                              <FileText className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => window.open(`/advance/${encodeURIComponent(a.id)}?print=true`, "_blank", "noopener")}
-                              title="Print receipt" className={`${iconBtn} bg-black/5 hover:bg-black/10 text-[#3F3F46]`}>
-                              <Printer className="w-4 h-4" />
-                            </button>
-                            <button onClick={() => openAdvanceView(a)} title="View details" className={`${iconBtn} bg-black/5 hover:bg-black/10 text-[#3F3F46]`}>
-                              <Eye className="w-4 h-4" />
-                            </button>
-                            {!locked && (
-                              <button onClick={() => openReceiveBalance(a)} title="Receive balance" className={`${iconBtn} bg-[#10B981]/10 hover:bg-[#10B981]/20 text-[#10B981]`}>
-                                <IndianRupee className="w-4 h-4" />
-                              </button>
-                            )}
-                            {role === "admin" && (
-                              <button onClick={() => doDeleteAdvance(a)} title="Delete" className={`${iconBtn} bg-[#DC2626]/10 hover:bg-[#DC2626]/20 text-[#DC2626]`}>
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      </div>
                     );
-                  })
-                )}
+                  })}
+                </div>
+
+                <div className="flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl px-3 py-2 gap-3 shadow-xs">
+                  <label className="flex items-center gap-1.5">
+                    <span className="text-[9px] font-black uppercase tracking-wider text-black">From:</span>
+                    <DateParts value={advStartDate} onChange={(v: string) => {
+                        setAdvPeriod("custom");
+                        setAdvStartDate(v);
+                      }} />
+                  </label>
+                  <label className="flex items-center gap-1.5">
+                    <span className="text-[9px] font-black uppercase tracking-wider text-black">To:</span>
+                    <DateParts value={advEndDate} onChange={(v: string) => {
+                        setAdvPeriod("custom");
+                        setAdvEndDate(v);
+                      }} />
+                  </label>
+                </div>
+
+                <button
+                  onClick={exportAdvanceCSV}
+                  className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border-2 border-brand bg-white px-4 py-2.5 text-[11px] font-black uppercase tracking-wider text-brand hover:bg-brand/10 transition-colors cursor-pointer"
+                >
+                  <Download className="w-4 h-4" /> Export CSV
+                </button>
               </div>
             </div>
-          );
-        })()}
+
+            {/* Summary cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+              {(() => {
+                const periodOrders = advanceOrders.filter((a) => isDateInPeriod(a.created_at, advPeriod, advStartDate, advEndDate));
+                const pending = periodOrders.filter((a) => a.status === "PENDING" || a.status === "READY");
+                const outstanding = pending.reduce((acc, a) => acc + calculateOrderTotals(a).balance, 0);
+                const ready = periodOrders.filter((a) => a.status === "READY").length;
+                const completed = periodOrders.filter((a) => a.status === "COMPLETED").length;
+                const cards = [
+                  { label: "Outstanding Balance", value: `₹${outstanding.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, icon: <IndianRupee className="w-5 h-5 text-[#DC2626]" />, tile: "bg-[#FEE2E2]" },
+                  { label: "Ready For Collection", value: String(ready), icon: <Package className="w-5 h-5 text-[#2563EB]" />, tile: "bg-[#DBEAFE]" },
+                  { label: "Completed Deposits", value: String(completed), icon: <CheckCircle2 className="w-5 h-5 text-[#16A34A]" />, tile: "bg-[#DCFCE7]" },
+                ];
+                return cards.map((c) => (
+                  <div key={c.label} className="bg-white border border-black/10 rounded-2xl px-4 py-4 shadow-sm flex justify-between items-center">
+                    <div>
+                      <p className="text-[10px] font-black text-brand uppercase tracking-wider">{c.label}</p>
+                      <p className="text-xl font-black text-black mt-1.5">{c.value}</p>
+                    </div>
+                    <div className={`w-10 h-10 rounded-lg border border-black/5 ${c.tile} flex items-center justify-center`}>{c.icon}</div>
+                  </div>
+                ));
+              })()}
+            </div>
+
+            {/* Filters */}
+            <div className="bg-white border border-black/10 rounded-2xl p-5 mb-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <label className="block">
+                <span className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">Search Deposit ID</span>
+                <div className="relative">
+                  <Search className="w-4 h-4 text-black/50 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={advSearchQuery}
+                    onChange={(e) => setAdvSearchQuery(e.target.value)}
+                    placeholder="e.g. DEP-..."
+                    className="w-full bg-white border border-black/10 rounded-xl pl-9 pr-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-[#C9A063]"
+                  />
+                </div>
+              </label>
+              <label className="block">
+                <span className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">Customer Name</span>
+                <input
+                  type="text"
+                  value={advNameQuery}
+                  onChange={(e) => setAdvNameQuery(e.target.value)}
+                  placeholder="Search name..."
+                  className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-[#C9A063]"
+                />
+              </label>
+              <label className="block">
+                <span className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">Customer Phone</span>
+                <input
+                  type="tel"
+                  value={advPhoneQuery}
+                  onChange={(e) => setAdvPhoneQuery(e.target.value)}
+                  placeholder="Search phone..."
+                  className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-[#C9A063]"
+                />
+              </label>
+              <label className="block">
+                <span className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">Order Status</span>
+                <select
+                  value={advStatusFilter}
+                  onChange={(e) => setAdvStatusFilter(e.target.value as "ALL" | AdvanceOrderStatus)}
+                  className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-bold focus:outline-none focus:border-[#C9A063] cursor-pointer"
+                >
+                  <option value="ALL">All Statuses</option>
+                  <option value="PENDING">Pending</option>
+                  <option value="READY">Ready</option>
+                  <option value="COMPLETED">Completed</option>
+                  <option value="CANCELLED">Cancelled</option>
+                </select>
+              </label>
+            </div>
+
+            {/* Table */}
+            <div className="bg-white border border-black/10 rounded-2xl overflow-hidden shadow-sm">
+              <div className="hidden lg:grid grid-cols-[1.2fr_1fr_1.1fr_1fr_1fr_1fr_1.9fr] gap-3 px-4 py-4 border-b border-black/10 text-[11px] font-black uppercase tracking-wider text-black">
+                <span>Deposit ID</span>
+                <span>Date &amp; Time</span>
+                <span>Customer Name</span>
+                <span>Mobile Number</span>
+                <span>Total Due</span>
+                <span>Delivery</span>
+                <span className="text-right">Status</span>
+              </div>
+              {filteredAdvanceOrders.length === 0 ? (
+                <div className="p-10 text-center text-xs font-bold text-black/50">No advance orders match the current filters.</div>
+              ) : (
+                filteredAdvanceOrders.map((a) => {
+                  // Paid/Balance stay static: ignore the COMPLETED auto-settle override
+                  const rowTotals = calculateOrderTotals({ ...a, status: a.status === "COMPLETED" ? "PENDING" : a.status, credit_status: undefined } as any);
+                  const created = new Date(a.created_at);
+                  const statusCls =
+                    a.status === "PENDING" ? "bg-[#FEF3C7] text-[#92400E] border-[#F59E0B]/40" :
+                    a.status === "READY" ? "bg-[#DBEAFE] text-[#1E3A8A] border-[#2563EB]/40" :
+                    a.status === "COMPLETED" ? "bg-[#DCFCE7] text-[#166534] border-[#16A34A]/40" :
+                    "bg-[#F4F4F5] text-[#52525B] border-black/10";
+                  return (
+                    <div key={a.id} className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr_1.1fr_1fr_1fr_1fr_1.9fr] gap-3 px-4 py-4 border-b border-black/5 items-center text-xs hover:bg-brand-tint">
+                      <div className="font-medium text-black break-all">{a.id}</div>
+                      <div>
+                        <p className="font-black text-black">{created.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</p>
+                        <p className="text-[10px] font-semibold text-black/50">{created.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true })}</p>
+                      </div>
+                      <div className="font-bold text-black truncate">{a.customer_name || "Guest"}</div>
+                      <div className="font-mono font-bold text-black">{a.customer_phone || "—"}</div>
+                      <div>
+                        <p className="text-sm font-black text-brand">₹{rowTotals.total.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</p>
+                        <p className="text-[10px] font-bold text-[#16A34A]">Paid ₹{rowTotals.paid.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</p>
+                        <p className="text-[10px] font-bold text-[#DC2626]">Balance ₹{rowTotals.balance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</p>
+                      </div>
+                      <div>
+                        <DateParts
+                          value={a.delivery_date ? String(a.delivery_date).slice(0, 10) : ""}
+                          onChange={(v: string) => changeAdvanceDeliveryDate(a, v)}
+                          title="Expected delivery date"
+                          className="w-full max-w-[150px] bg-white border border-black/10 rounded-xl px-2.5 py-2 text-[11px] font-bold text-brand focus:outline-none focus:border-brand cursor-pointer"
+                        />
+                      </div>
+                      <div className="flex flex-col items-start lg:items-end gap-2">
+                        <div className="flex items-center gap-2">
+                          {a.status === "COMPLETED" && a.finalized_order_id && (
+                            <span className="text-[9px] font-mono font-bold text-black/50">{a.finalized_order_id.replace(/^#/, "")}</span>
+                          )}
+                          <select
+                            value={a.status}
+                            disabled={a.status === "COMPLETED"}
+                          onChange={async (e) => {
+                            if (a.status === "COMPLETED") return; // frozen: Completed is final
+                            const next = e.target.value as AdvanceOrderStatus;
+                            if (next === "COMPLETED") {
+                              // Route through the existing Receive Balance popup → confirmReceiveBalance,
+                              // which settles the balance, opens the Bill popup and then locks the row.
+                              openReceiveBalance(a);
+                              return;
+                            }
+                            if (next === "CANCELLED") {
+                              if (!confirm(`Cancel advance order ${a.id}? The deposit is treated as forfeit/refunded outside the system.`)) return;
+                            }
+                            try {
+                              // Optimistically update advance orders state so outstanding balance decrements immediately
+                              setAdvanceOrders((prev) =>
+                                prev.map((item) => {
+                                  if (item.id === a.id) {
+                                    return { ...item, status: next };
+                                  }
+                                  return item;
+                                })
+                              );
+                              await setAdvanceOrderStatus(a.id, next);
+                              await fetchData();
+                            } catch (err) {
+                              console.error("Status update failed:", err);
+                              alert("Could not update the order status.");
+                            }
+                          }}
+                            className={`text-[10px] font-black uppercase tracking-wider border rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#C9A063]/30 ${a.status === "COMPLETED" ? "cursor-not-allowed appearance-none" : "cursor-pointer"} ${statusCls}`}
+                          >
+                            <option value="PENDING">Pending</option>
+                            <option value="READY">Ready</option>
+                            <option value="COMPLETED">Completed</option>
+                            <option value="CANCELLED">Cancelled</option>
+                          </select>
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-wrap lg:justify-end">
+                        <button onClick={() => {
+                          // Paid/Balance stay static: ignore the COMPLETED auto-settle override
+                         const rowTotals = calculateOrderTotals({ ...a, status: a.status === "COMPLETED" ? "PENDING" : a.status, credit_status: undefined } as any);
+                          shareAdvanceReceiptWhatsApp({
+                            id: a.id,
+                            customerName: a.customer_name,
+                            customerPhone: a.customer_phone,
+                            total: rowTotals.total,
+                            deposit: rowTotals.paid,
+                            balance: rowTotals.balance
+                          });
+                        }} title="Send on WhatsApp" className="flex items-center justify-center w-8 h-8 bg-[#10B981]/10 hover:bg-[#10B981]/20 text-[#10B981] rounded-lg transition-colors cursor-pointer shrink-0">
+                          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 0 0-.57-.012c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z" />
+                          </svg>
+                        </button>
+                        <button onClick={() => {
+                          if (a.status === "COMPLETED" && a.finalized_order_id) {
+                            const clean = a.finalized_order_id.replace(/^#/, "");
+                            const found = orders.find(o => o.id === a.finalized_order_id || o.id === clean || (o.id && o.id.includes(clean)));
+                            setActiveInvoiceData(found ? normalizeOrder(found) : normalizeOrder(a));
+                            setActiveInvoiceId(a.finalized_order_id);
+                          } else {
+                            setActiveInvoiceData(normalizeOrder(a));
+                            setActiveInvoiceId(a.id);
+                          }
+                        }} title="Receipt" className="flex items-center justify-center w-8 h-8 bg-brand/15 hover:bg-brand/30 text-brand-dark rounded-lg transition-colors cursor-pointer shrink-0">
+                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                          </svg>
+                        </button>
+                          <button
+                            onClick={() => setPrintModalData({ id: a.id, type: "advance" })}
+                            title="Print receipt"
+                            className="flex items-center justify-center w-8 h-8 bg-black/5 hover:bg-black/10 text-black rounded-lg transition-colors cursor-pointer shrink-0"
+                          >
+                            <Printer className="w-4 h-4" />
+                          </button>
+                          <button onClick={() => openAdvanceView(a)} title="View details" className="flex items-center justify-center w-8 h-8 bg-black/5 hover:bg-black/10 text-black rounded-lg transition-colors cursor-pointer shrink-0">
+                            <Eye className="w-4 h-4" />
+                          </button>
+                          {a.status !== "COMPLETED" && a.status !== "CANCELLED" && (
+                            <button onClick={() => openReceiveBalance(a)} title="Receive balance" className="flex items-center justify-center w-8 h-8 bg-[#10B981]/15 hover:bg-[#10B981]/25 text-[#059669] rounded-lg transition-colors cursor-pointer shrink-0">
+                              <IndianRupee className="w-4 h-4" />
+                            </button>
+                          )}
+                          {role === "admin" && (
+                            <button onClick={() => doDeleteAdvance(a)} title="Delete" className="flex items-center justify-center w-8 h-8 bg-[#DC2626]/10 hover:bg-[#DC2626]/20 text-[#DC2626] rounded-lg transition-colors cursor-pointer shrink-0">
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
 
         {activeTab === "orders" && (
           <div className="flex-1 flex flex-col max-w-[1400px] mx-auto w-full pb-8 pr-2 animate-in fade-in duration-300">
             {/* Header Panel */}
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6">
+            <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 mb-6">
               <div>
-                <h2 className="text-[28px] font-black text-[#000000] tracking-tight">
+                <h2 className="text-[28px] font-black text-black tracking-tight leading-tight whitespace-nowrap">
                   Order History
                 </h2>
-                <p className="text-xs text-[#000000] font-semibold mt-1">
+                <p className="text-xs text-black/70 font-semibold mt-1">
                   Manage and track past invoices
                 </p>
               </div>
 
               {orders.length > 0 && (
-                <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
-                  <div className="flex flex-wrap items-center bg-[#FFFFFF] border border-black/10 rounded-xl p-1 gap-1 max-w-full">
-                    <span className="text-[9px] font-bold text-[#000000] uppercase tracking-wider px-2">
+                <div className="flex flex-wrap 2xl:flex-nowrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
+                  <div className="flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl p-1.5 gap-0.5 shadow-xs max-w-full">
+                    <span className="text-[9px] font-black text-black uppercase tracking-wider px-2">
                       Period:
                     </span>
                     {(["all", "today", "week", "month", "year"] as const).map(
@@ -6675,10 +6810,10 @@ export default function POSBilling() {
                               setHistoryStartDate("");
                               setHistoryEndDate("");
                             }}
-                            className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                            className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer ${
                               isActive
-                                ? "bg-brand text-[#FFFFFF] shadow-sm"
-                                : "text-[#000000] hover:bg-[#000000]/50"
+                                ? "bg-brand text-white shadow-sm"
+                                : "text-[#000000] hover:bg-black/5"
                             }`}
                           >
                             {displayLabel}
@@ -6688,42 +6823,32 @@ export default function POSBilling() {
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center border rounded-xl px-3 py-1.5 gap-2 shadow-sm bg-white border-black/10 min-w-0">
-                    <div className="flex items-center gap-1">
-                      <span className="text-[9px] font-bold uppercase tracking-wider text-[#000000]">
+                  <div className="flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl px-3 py-2 gap-3 shadow-xs">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[9px] font-black uppercase tracking-wider text-black">
                         From:
                       </span>
-                      <input
-                        type="date"
-                        value={historyStartDate}
-                        onChange={(e) => {
+                      <DateParts value={historyStartDate} onChange={(v: string) => {
                           setHistoryPeriod("custom");
-                          setHistoryStartDate(e.target.value);
-                        }}
-                        className="text-xs font-bold bg-transparent border-none outline-none focus:ring-0 cursor-pointer text-[#000000] w-[115px]"
-                      />
+                          setHistoryStartDate(v);
+                        }} />
                     </div>
-                    <div className="flex items-center gap-1">
-                      <span className="text-[9px] font-bold uppercase tracking-wider text-[#000000]">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[9px] font-black uppercase tracking-wider text-black">
                         To:
                       </span>
-                      <input
-                        type="date"
-                        value={historyEndDate}
-                        onChange={(e) => {
+                      <DateParts value={historyEndDate} onChange={(v: string) => {
                           setHistoryPeriod("custom");
-                          setHistoryEndDate(e.target.value);
-                        }}
-                        className="text-xs font-bold bg-transparent border-none outline-none focus:ring-0 cursor-pointer text-[#000000] w-[115px]"
-                      />
+                          setHistoryEndDate(v);
+                        }} />
                     </div>
                   </div>
 
                   <button
                     onClick={handleExportCSV}
-                    className="flex items-center gap-1.5 px-4 py-2 border-2 border-brand bg-transparent text-brand hover:bg-brand hover:text-[#FFFFFF] rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 cursor-pointer shadow-sm"
+                    className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border-2 border-brand bg-white px-4 py-2.5 text-[11px] font-black uppercase tracking-wider text-brand hover:bg-brand/10 transition-colors cursor-pointer"
                   >
-                    <Download className="w-3.5 h-3.5" />
+                    <Download className="w-4 h-4" />
                     Export CSV
                   </button>
                 </div>
@@ -6731,7 +6856,7 @@ export default function POSBilling() {
             </div>
 
             {orders.length === 0 ? (
-              <div className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-black/10 rounded-xl bg-[#FFFFFF] py-12">
+              <div className="flex-1 flex flex-col items-center justify-center border border-black/10 rounded-2xl bg-white shadow-sm py-12">
                 <p className="text-[#000000] font-medium">
                   No past transactions yet.
                 </p>
@@ -6739,53 +6864,53 @@ export default function POSBilling() {
             ) : (
               <>
                 {/* Search and Filters Bar */}
-                <div className="bg-white border-2 border-black/10 rounded-xl p-4 mb-6 shadow-sm flex flex-wrap gap-4 items-center justify-between">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 w-full">
+                <div className="bg-white border border-black/10 rounded-2xl p-5 mb-5 shadow-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
                     <div>
-                      <label className="block text-[9px] font-bold text-[#000000] uppercase tracking-wider mb-1">
+                      <label className="block text-[9px] font-black text-black uppercase tracking-wider mb-1.5">
                         Search Order ID
                       </label>
                       <div className="relative">
-                        <Search className="w-3.5 h-3.5 text-[#000000] absolute left-3 top-1/2 -translate-y-1/2" />
+                        <Search className="w-4 h-4 text-black/50 absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                           type="text"
                           placeholder="e.g. INV-..."
-                          className="w-full bg-[#FFFFFF]/30 border border-black/10 focus:border-brand rounded-lg pl-8 pr-3 py-1.5 text-xs font-semibold text-[#000000] focus:outline-none"
+                          className="w-full bg-white border border-black/10 focus:border-[#C9A063] rounded-xl pl-9 pr-3 py-2.5 text-xs font-semibold text-[#000000] focus:outline-none"
                           value={orderSearchId}
                           onChange={(e) => setOrderSearchId(e.target.value)}
                         />
                       </div>
                     </div>
                     <div>
-                      <label className="block text-[9px] font-bold text-[#000000] uppercase tracking-wider mb-1">
+                      <label className="block text-[9px] font-black text-black uppercase tracking-wider mb-1.5">
                         Customer Name
                       </label>
                       <input
                         type="text"
                         placeholder="Search name..."
-                        className="w-full bg-[#FFFFFF]/30 border border-black/10 focus:border-brand rounded-lg px-3 py-1.5 text-xs font-semibold text-[#000000] focus:outline-none"
+                        className="w-full bg-white border border-black/10 focus:border-[#C9A063] rounded-xl px-3 py-2.5 text-xs font-semibold text-[#000000] focus:outline-none"
                         value={orderSearchName}
                         onChange={(e) => setOrderSearchName(e.target.value)}
                       />
                     </div>
                     <div>
-                      <label className="block text-[9px] font-bold text-[#000000] uppercase tracking-wider mb-1">
+                      <label className="block text-[9px] font-black text-black uppercase tracking-wider mb-1.5">
                         Customer Phone
                       </label>
                       <input
                         type="text"
                         placeholder="Search phone..."
-                        className="w-full bg-[#FFFFFF]/30 border border-black/10 focus:border-brand rounded-lg px-3 py-1.5 text-xs font-semibold text-[#000000] focus:outline-none"
+                        className="w-full bg-white border border-black/10 focus:border-[#C9A063] rounded-xl px-3 py-2.5 text-xs font-semibold text-[#000000] focus:outline-none"
                         value={orderSearchPhone}
                         onChange={(e) => setOrderSearchPhone(e.target.value)}
                       />
                     </div>
                     <div>
-                      <label className="block text-[9px] font-bold text-[#000000] uppercase tracking-wider mb-1">
+                      <label className="block text-[9px] font-black text-black uppercase tracking-wider mb-1.5">
                         Order Source
                       </label>
                       <select
-                        className="w-full bg-[#FFFFFF]/30 border border-black/10 focus:border-brand rounded-lg px-3 py-1.5 text-xs font-bold text-[#000000] focus:outline-none cursor-pointer"
+                        className="w-full bg-white border border-black/10 focus:border-[#C9A063] rounded-xl px-3 py-2.5 text-xs font-bold text-[#000000] focus:outline-none cursor-pointer"
                         value={orderFilterSource}
                         onChange={(e) => setOrderFilterSource(e.target.value)}
                       >
@@ -6802,7 +6927,7 @@ export default function POSBilling() {
 
                   if (filteredOrders.length === 0) {
                     return (
-                      <div className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-black/10 rounded-xl bg-[#FFFFFF] py-12">
+                      <div className="flex-1 flex flex-col items-center justify-center border border-black/10 rounded-2xl bg-white shadow-sm py-12">
                         <p className="text-[#000000] font-semibold">
                           No transactions match your search filters.
                         </p>
@@ -6811,29 +6936,29 @@ export default function POSBilling() {
                   }
 
                   return (
-                    <div className="bg-[#FFFFFF] border-2 border-black/10 rounded-xl shadow-sm overflow-x-auto">
+                    <div className="bg-white border border-black/10 rounded-2xl shadow-sm overflow-x-auto">
                       <table className="w-full text-left border-collapse">
                         <thead>
                           <tr className="bg-[#FFFFFF] border-b border-black/10 select-none">
-                            <th className="p-4 text-[10px] font-bold text-[#000000] uppercase tracking-widest">
+                            <th className="px-4 py-4 text-[11px] font-black text-black uppercase tracking-wider">
                               Order ID
                             </th>
-                            <th className="p-4 text-[10px] font-bold text-[#000000] uppercase tracking-widest">
+                            <th className="px-4 py-4 text-[11px] font-black text-black uppercase tracking-wider">
                               Date &amp; Time
                             </th>
-                            <th className="p-4 text-[10px] font-bold text-[#000000] uppercase tracking-widest">
+                            <th className="px-4 py-4 text-[11px] font-black text-black uppercase tracking-wider">
                               Customer Name
                             </th>
-                            <th className="p-4 text-[10px] font-bold text-[#000000] uppercase tracking-widest">
+                            <th className="px-4 py-4 text-[11px] font-black text-black uppercase tracking-wider">
                               Mobile Number
                             </th>
-                            <th className="p-4 text-[10px] font-bold text-[#000000] uppercase tracking-widest">
+                            <th className="px-4 py-4 text-[11px] font-black text-black uppercase tracking-wider">
                               Source
                             </th>
-                            <th className="p-4 text-[10px] font-bold text-[#000000] uppercase tracking-widest">
+                            <th className="px-4 py-4 text-[11px] font-black text-black uppercase tracking-wider">
                               Total Due
                             </th>
-                            <th className="p-4 text-[10px] font-bold text-[#000000] uppercase tracking-widest text-right">
+                            <th className="px-4 py-4 text-[11px] font-black text-black uppercase tracking-wider text-right">
                               Status
                             </th>
                           </tr>
@@ -6842,7 +6967,7 @@ export default function POSBilling() {
                           {filteredOrders.slice(0, historyVisible).map((order) => (
                             <tr
                               key={order.id}
-                              className="border-b border-transparent hover:bg-[#FFFFFF] transition-colors"
+                              className="border-b border-black/5 hover:bg-brand-tint transition-colors"
                             >
                               <td className="p-4 text-xs font-semibold text-[#000000]">
                                 {order.invoiceNo || order.invoice_no || order.id}
@@ -6875,18 +7000,18 @@ export default function POSBilling() {
                               <td className="p-4">
                                 <div className="flex flex-col items-start gap-1">
                                   <span
-                                    className={`px-2 py-0.5 rounded text-[9px] font-bold tracking-widest border ${order.source === "ONLINE" ? "border-[#00A86B] text-[#00A86B] bg-[#00A86B]/10" : "border-[#27272A] text-[#27272A] bg-[#27272A]/10"}`}
+                                    className={`px-2 py-0.5 rounded text-[9px] font-bold tracking-widest border ${order.source === "ONLINE" ? "border-[#00A86B] text-[#00A86B] bg-[#00A86B]/10" : "border-brand text-brand-dark bg-brand/10"}`}
                                   >
                                     {order.source}
                                   </span>
                                   <span
-                                    className={`px-2 py-0.5 rounded text-[9px] font-bold tracking-widest border ${order.isGst ? "border-brand text-brand bg-brand/10" : "border-black/20 text-[#111827] bg-black/5"}`}
+                                    className={`px-2 py-0.5 rounded text-[9px] font-bold tracking-widest border ${order.isGst ? "border-brand text-[#111111] bg-brand/10" : "border-black/20 text-[#111827] bg-black/5"}`}
                                   >
                                     {order.isGst ? "GST" : "NON-GST"}
                                   </span>
                                 </div>
                               </td>
-                              <td className="p-4 text-sm font-black text-brand">
+                              <td className="p-4 text-sm font-black text-[#111111]">
                                 ₹{order.grandTotal.toLocaleString()}
                               </td>
                               <td className="p-4 text-right">
@@ -6923,7 +7048,7 @@ export default function POSBilling() {
                                     }}
                                     title="View invoice"
                                     aria-label="View invoice"
-                                    className="flex items-center justify-center w-8 h-8 bg-brand/10 hover:bg-brand/20 text-brand rounded-md transition-colors cursor-pointer"
+                                    className="flex items-center justify-center w-8 h-8 bg-brand/10 hover:bg-brand/20 text-[#111111] rounded-md transition-colors cursor-pointer"
                                   >
                                     <svg
                                       className="w-4 h-4"
@@ -7015,30 +7140,56 @@ export default function POSBilling() {
         {role === "admin" && activeTab === "analytics" && (
           <div className="flex-1 flex flex-col max-w-[1400px] min-w-0 mx-auto w-full pb-8 pr-2">
             {/* Header Panel */}
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-4">
-              <div>
-                <h2 className="text-[28px] font-black text-[#000000] tracking-tight">
-                  {analyticsGstFilter === "gst"
-                    ? "GST Revenue"
-                    : analyticsGstFilter === "nongst"
-                      ? "Non-GST Revenue"
-                      : "Revenue Analytics"}
-                </h2>
-                <p className="text-xs text-[#000000] font-semibold mt-1">
-                  {analyticsGstFilter === "gst"
-                    ? "GST invoices only — taxable sales dashboard"
-                    : analyticsGstFilter === "nongst"
-                      ? "Non-GST bills only — retail sales dashboard"
-                      : "All bills — full store & channel insights"}
-                </p>
+            <div className="mb-5">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div className="min-w-0">
+                  <div>
+                    <h2 className="text-[28px] font-black text-black tracking-tight leading-tight">
+                      {analyticsGstFilter === "gst"
+                        ? "GST Revenue"
+                        : analyticsGstFilter === "nongst"
+                          ? "Non-GST Revenue"
+                          : "Revenue Analytics"}
+                    </h2>
+                    <p className="text-xs text-black/70 font-semibold mt-1">
+                      {analyticsGstFilter === "gst"
+                        ? "GST invoices only — taxable sales dashboard"
+                        : analyticsGstFilter === "nongst"
+                          ? "Non-GST bills only — retail sales dashboard"
+                          : "All bills — full store & channel insights"}
+                    </p>
+                  </div>
+                </div>
+                <div className="inline-flex items-center gap-0.5 rounded-2xl border border-black/10 bg-white p-1.5 shadow-xs">
+                  {(
+                    [
+                      ["all", "All Bills"],
+                      ["gst", "GST Invoices"],
+                      ["nongst", "Non-GST Bills"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      onClick={() => setAnalyticsGstFilter(key)}
+                      className={`px-3.5 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer ${
+                        analyticsGstFilter === key
+                          ? "bg-brand text-white shadow-sm"
+                          : "text-black hover:bg-black/5"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
-
+            </div>
+            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 mb-5">
               {/* Period Filters & Refresh Button */}
               <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
                 {analyticsSubTab !== "today" && (
                   <>
-                    <div className="flex flex-wrap items-center bg-[#FFFFFF] border border-black/10 rounded-xl p-1 gap-1 max-w-full">
-                      <span className="text-[9px] font-bold text-[#000000] uppercase tracking-wider px-2">
+                    <div className="flex flex-wrap items-center bg-white border border-black/10 rounded-2xl p-1.5 gap-0.5 shadow-xs max-w-full">
+                      <span className="text-[9px] font-black text-black uppercase tracking-wider px-2">
                         Period:
                       </span>
                       {(["all", "today", "week", "month", "year"] as const).map(
@@ -7062,10 +7213,10 @@ export default function POSBilling() {
                                 setAnalyticsStartDate("");
                                 setAnalyticsEndDate("");
                               }}
-                              className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                              className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer ${
                                 isActive
-                                  ? "bg-brand text-[#FFFFFF] shadow-sm"
-                                  : "text-[#000000] hover:bg-[#000000]/50"
+                                  ? "bg-brand text-white shadow-sm"
+                                  : "text-[#000000] hover:bg-black/5"
                               }`}
                             >
                               {displayLabel}
@@ -7075,34 +7226,24 @@ export default function POSBilling() {
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center border rounded-xl px-3 py-1.5 gap-2 shadow-sm bg-white border-black/10 min-w-0">
+                    <div className="flex flex-wrap items-center border rounded-2xl px-3 py-2 gap-3 shadow-xs bg-white border-black/10 min-w-0">
                       <div className="flex items-center gap-1">
                         <span className="text-[9px] font-bold uppercase tracking-wider text-[#000000]">
                           From:
                         </span>
-                        <input
-                          type="date"
-                          value={analyticsStartDate}
-                          onChange={(e) => {
+                        <DateParts value={analyticsStartDate} onChange={(v: string) => {
                             setAnalyticsPeriod("custom");
-                            setAnalyticsStartDate(e.target.value);
-                          }}
-                          className="text-xs font-bold bg-transparent border-none outline-none focus:ring-0 cursor-pointer text-[#000000] w-[115px]"
-                        />
+                            setAnalyticsStartDate(v);
+                          }} />
                       </div>
                       <div className="flex items-center gap-1">
                         <span className="text-[9px] font-bold uppercase tracking-wider text-[#000000]">
                           To:
                         </span>
-                        <input
-                          type="date"
-                          value={analyticsEndDate}
-                          onChange={(e) => {
+                        <DateParts value={analyticsEndDate} onChange={(v: string) => {
                             setAnalyticsPeriod("custom");
-                            setAnalyticsEndDate(e.target.value);
-                          }}
-                          className="text-xs font-bold bg-transparent border-none outline-none focus:ring-0 cursor-pointer text-[#000000] w-[115px]"
-                        />
+                            setAnalyticsEndDate(v);
+                          }} />
                       </div>
                     </div>
                   </>
@@ -7110,38 +7251,8 @@ export default function POSBilling() {
               </div>
             </div>
 
-            {/* GST / Non-GST Dashboard Switch */}
-            <div className="flex items-center gap-1 bg-[#FFFFFF] border border-black/10 rounded-xl p-1 mb-6 w-full sm:w-auto sm:self-start">
-              {(
-                [
-                  ["all", "All Bills"],
-                  ["gst", "GST Invoices"],
-                  ["nongst", "Non-GST Bills"],
-                ] as const
-              ).map(([key, label]) => {
-                const isActive = analyticsGstFilter === key;
-                return (
-                  <button
-                    key={key}
-                    onClick={() => setAnalyticsGstFilter(key)}
-                    className={`flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                      isActive
-                        ? key === "gst"
-                          ? "bg-brand text-white shadow-sm"
-                          : key === "nongst"
-                            ? "bg-[#111827] text-white shadow-sm"
-                            : "bg-brand text-white shadow-sm"
-                        : "text-[#000000] hover:bg-black/5"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-
             {/* Sub Navigation Tabs */}
-            <div className="flex border-b border-black/10 mb-6 gap-6 overflow-x-auto scrollbar-none pb-0.5 w-full shrink-0">
+            <div className="inline-flex self-start items-center gap-0.5 rounded-2xl border border-black/10 bg-white p-1.5 shadow-xs mb-6 overflow-x-auto scrollbar-none max-w-full shrink-0">
               {(["revenue", "today", "products", "coupons"] as const).map(
                 (tab) => {
                   const isActive = analyticsSubTab === tab;
@@ -7157,16 +7268,13 @@ export default function POSBilling() {
                     <button
                       key={tab}
                       onClick={() => setAnalyticsSubTab(tab)}
-                      className={`pb-3 text-xs font-bold uppercase tracking-wider transition-all relative cursor-pointer shrink-0 ${
+                      className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer shrink-0 ${
                         isActive
-                          ? "text-brand"
-                          : "text-[#000000] hover:text-[#000000]"
+                          ? "bg-brand text-white shadow-sm"
+                          : "text-black hover:bg-black/5"
                       }`}
                     >
                       {displayLabel}
-                      {isActive && (
-                        <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand rounded-full" />
-                      )}
                     </button>
                   );
                 },
@@ -7242,7 +7350,7 @@ export default function POSBilling() {
                         </h3>
 
                         {/* Contact Search Input */}
-                        <div className="flex items-center border border-black/10 bg-[#FFFFFF] rounded-lg px-3 py-1.5 gap-2 shadow-xs w-full sm:w-auto animate-in fade-in duration-200">
+                        <div className="flex items-center border border-black/10 bg-white rounded-xl px-3 py-2 gap-2 shadow-xs w-full sm:w-auto focus-within:border-[#C9A063] animate-in fade-in duration-200">
                           <Search className="w-3.5 h-3.5 text-[#000000]" />
                           <input
                             type="text"
@@ -7266,19 +7374,19 @@ export default function POSBilling() {
                           <table className="w-full text-left border-collapse">
                             <thead>
                               <tr className="bg-[#FFFFFF] border-b border-black/10">
-                                <th className="p-3 text-[10px] font-bold text-[#000000] uppercase tracking-wider">
+                                <th className="p-3 text-[10px] font-black text-black uppercase tracking-wider">
                                   Invoice ID
                                 </th>
-                                <th className="p-3 text-[10px] font-bold text-[#000000] uppercase tracking-wider">
+                                <th className="p-3 text-[10px] font-black text-black uppercase tracking-wider">
                                   Customer No
                                 </th>
-                                <th className="p-3 text-[10px] font-bold text-[#000000] uppercase tracking-wider">
+                                <th className="p-3 text-[10px] font-black text-black uppercase tracking-wider">
                                   Source
                                 </th>
-                                <th className="p-3 text-[10px] font-bold text-[#000000] uppercase tracking-wider text-right">
+                                <th className="p-3 text-[10px] font-black text-black uppercase tracking-wider text-right">
                                   Items
                                 </th>
-                                <th className="p-3 text-[10px] font-bold text-[#000000] uppercase tracking-wider text-right">
+                                <th className="p-3 text-[10px] font-black text-black uppercase tracking-wider text-right">
                                   Grand Total
                                 </th>
                               </tr>
@@ -7297,7 +7405,7 @@ export default function POSBilling() {
                                   </td>
                                   <td className="p-3">
                                     <span
-                                      className={`px-2 py-0.5 rounded text-[9px] font-bold tracking-widest border ${order.source === "ONLINE" ? "border-[#00A86B] text-[#00A86B] bg-[#00A86B]/10" : "border-[#27272A] text-[#27272A] bg-[#27272A]/10"}`}
+                                      className={`px-2 py-0.5 rounded text-[9px] font-bold tracking-widest border ${order.source === "ONLINE" ? "border-[#00A86B] text-[#00A86B] bg-[#00A86B]/10" : "border-brand text-brand-dark bg-brand/10"}`}
                                     >
                                       {order.source}
                                     </span>
@@ -7313,7 +7421,7 @@ export default function POSBilling() {
                                     )}{" "}
                                     pcs
                                   </td>
-                                  <td className="p-3 text-xs font-black text-brand text-right">
+                                  <td className="p-3 text-xs font-black text-[#111111] text-right">
                                     ₹{order.grandTotal.toLocaleString()}
                                   </td>
                                 </tr>
@@ -7339,12 +7447,12 @@ export default function POSBilling() {
                       ) : (
                         <div className="space-y-4">
                           <div className="flex items-center gap-3">
-                            <span className="text-[10px] font-bold text-[#27272A] uppercase tracking-wider w-14">
+                            <span className="text-[10px] font-bold text-brand-dark uppercase tracking-wider w-14">
                               Offline
                             </span>
                             <div className="flex-1 h-2.5 bg-[#F3F4F6] rounded-full overflow-hidden">
                               <div
-                                className="h-full bg-[#27272A] rounded-full transition-all duration-700"
+                                className="h-full bg-brand rounded-full transition-all duration-700"
                                 style={{
                                   width: `${(todayOfflineOrdersCount / todayOrdersCount) * 100}%`,
                                 }}
@@ -7398,7 +7506,7 @@ export default function POSBilling() {
                                   <span className="text-xs font-bold text-[#000000]">
                                     {item.name}
                                   </span>
-                                  <span className="text-xs font-black text-brand">
+                                  <span className="text-xs font-black text-[#111111]">
                                     ₹{item.revenue.toLocaleString()}
                                   </span>
                                 </div>
@@ -7466,16 +7574,16 @@ export default function POSBilling() {
                       })()}
 
                       {/* Card 2: GST Revenue */}
-                      <div className="bg-white border border-brand/30 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all">
+                      <div className="bg-white border border-[#C9A063]/30 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all">
                         <div className="flex justify-between items-start mb-2">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-[#000000]">
                             GST Sales
                           </span>
                           <div className="w-8 h-8 rounded-full bg-brand/10 flex items-center justify-center">
-                            <IndianRupee className="w-4 h-4 text-brand" />
+                            <IndianRupee className="w-4 h-4 text-[#111111]" />
                           </div>
                         </div>
-                        <div className="text-2xl font-black text-brand">
+                        <div className="text-2xl font-black text-[#111111]">
                           ₹
                           {gstRevenue.toLocaleString("en-IN", {
                             minimumFractionDigits: 2,
@@ -7682,8 +7790,8 @@ export default function POSBilling() {
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[#000000]">
                         Total Offline Bills
                       </span>
-                      <div className="w-6 h-6 rounded-full bg-[#27272A]/10 flex items-center justify-center">
-                        <ShoppingBag className="w-3 h-3 text-[#27272A] animate-pulse" />
+                      <div className="w-6 h-6 rounded-full bg-brand/10 flex items-center justify-center">
+                        <ShoppingBag className="w-3 h-3 text-brand-dark animate-pulse" />
                       </div>
                     </div>
                     <div className="text-xl font-black text-[#000000] mb-1">
@@ -7762,7 +7870,7 @@ export default function POSBilling() {
                       label: "Split",
                       amount: payTotals.splitAmount,
                       note: `${payTotals.splitBills} bill${payTotals.splitBills === 1 ? "" : "s"} · Cash ₹${formatINR(payTotals.splitCash)} + GPay ₹${formatINR(payTotals.splitGpay)}`,
-                      color: "var(--brand)",
+                      color: "#0B0B0B",
                     },
                   ].map((b) => (
                     <div key={b.key} className="bg-white border border-black/10 rounded-xl p-4 shadow-sm hover:shadow-md transition-all">
@@ -7843,7 +7951,7 @@ export default function POSBilling() {
                         <div>
                           <h3 className="font-bold text-[#000000] text-sm mb-2 flex items-center">
                             Revenue Trend This Year{" "}
-                            <span className="text-brand font-black ml-1.5">
+                            <span className="text-[#111111] font-black ml-1.5">
                               {now.getFullYear()}
                             </span>
                           </h3>
@@ -7852,7 +7960,7 @@ export default function POSBilling() {
                               ₹{totalYearRevenue.toLocaleString()}
                             </span>
                             {avgMonthRevenue > 0 && (
-                              <span className="bg-[#FFFFFF] border border-black/10 text-brand px-2 py-0.5 rounded text-[10px] font-bold">
+                              <span className="bg-[#FFFFFF] border border-black/10 text-[#111111] px-2 py-0.5 rounded text-[10px] font-bold">
                                 Avg ₹
                                 {Math.round(avgMonthRevenue).toLocaleString()}
                                 /mo
@@ -7876,7 +7984,7 @@ export default function POSBilling() {
                                 tabIndex={0}
                               >
                                 {/* Monthly sales text on top for mobile/visibility */}
-                                <span className="text-[8px] font-black text-brand h-3 flex items-end">
+                                <span className="text-[8px] font-black text-[#111111] h-3 flex items-end">
                                   {monthRevenue[i] > 0
                                     ? monthRevenue[i] >= 1000
                                       ? `₹${(monthRevenue[i] / 1000).toFixed(1)}k`
@@ -7885,7 +7993,7 @@ export default function POSBilling() {
                                 </span>
 
                                 {/* Tooltip */}
-                                <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-[#000000] text-white text-[10px] font-bold px-2 py-1.5 rounded-lg opacity-0 group-hover/bar:opacity-100 group-focus/bar:opacity-100 transition-all duration-200 whitespace-nowrap pointer-events-none z-10 shadow-lg">
+                                <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-brand-dark text-white text-[10px] font-bold px-2 py-1.5 rounded-lg opacity-0 group-hover/bar:opacity-100 group-focus/bar:opacity-100 transition-all duration-200 whitespace-nowrap pointer-events-none z-10 shadow-lg">
                                   <div className="text-[9px] text-white/70 font-semibold mb-0.5">
                                     {monthNames[i]}
                                   </div>
@@ -7893,7 +8001,7 @@ export default function POSBilling() {
                                   <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-[#000000]"></div>
                                 </div>
                                 <div
-                                  className="w-full max-w-[24px] bg-brand rounded-t-sm transition-all duration-1000 group-hover/bar:bg-[#6E9DB8] cursor-pointer min-h-[4px]"
+                                  className="w-full max-w-[24px] bg-brand rounded-t-sm transition-all duration-1000 group-hover/bar:bg-brand cursor-pointer min-h-[4px]"
                                   style={{
                                     height: `${Math.max(4, (monthRevenue[i] / maxMonthRevenue) * 100)}px`,
                                   }}
@@ -7914,7 +8022,7 @@ export default function POSBilling() {
                         <div>
                           <h3 className="font-bold text-[#000000] text-sm flex items-center">
                             Revenue This Week{" "}
-                            <span className="text-brand font-black ml-1.5">
+                            <span className="text-[#111111] font-black ml-1.5">
                               (Week {currentWeekNumber} of {now.getFullYear()})
                             </span>
                           </h3>
@@ -7940,14 +8048,14 @@ export default function POSBilling() {
                               className="flex flex-col items-center gap-3 w-full group/bar relative outline-none"
                               tabIndex={0}
                             >
-                              <span className="text-[9px] font-black text-brand">
+                              <span className="text-[9px] font-black text-[#111111]">
                                 {weekRevenue[i] > 0
                                   ? `₹${weekRevenue[i] >= 1000 ? (weekRevenue[i] / 1000).toFixed(1) + "k" : weekRevenue[i]}`
                                   : ""}
                               </span>
 
                               {/* Tooltip for exact weekly revenue */}
-                              <div className="absolute bottom-[52px] mb-2 left-1/2 -translate-x-1/2 bg-[#000000] text-white text-[10px] font-bold px-2 py-1.5 rounded-lg opacity-0 group-hover/bar:opacity-100 group-focus/bar:opacity-100 transition-all duration-200 whitespace-nowrap pointer-events-none z-10 shadow-lg">
+                              <div className="absolute bottom-[52px] mb-2 left-1/2 -translate-x-1/2 bg-brand-dark text-white text-[10px] font-bold px-2 py-1.5 rounded-lg opacity-0 group-hover/bar:opacity-100 group-focus/bar:opacity-100 transition-all duration-200 whitespace-nowrap pointer-events-none z-10 shadow-lg">
                                 <div className="text-[9px] text-white/70 font-semibold mb-0.5">
                                   {dayNames[i]}
                                 </div>
@@ -7987,12 +8095,12 @@ export default function POSBilling() {
                       ) : (
                         <>
                           <div className="flex items-center gap-3 mb-4">
-                            <span className="text-[10px] font-bold text-[#27272A] uppercase tracking-wider w-14">
+                            <span className="text-[10px] font-bold text-brand-dark uppercase tracking-wider w-14">
                               Offline
                             </span>
                             <div className="flex-1 h-2.5 bg-[#F3F4F6] rounded-full overflow-hidden">
                               <div
-                                className="h-full bg-[#27272A] rounded-full transition-all duration-700"
+                                className="h-full bg-brand rounded-full transition-all duration-700"
                                 style={{
                                   width: `${(offlineOrders / totalOrdersCount) * 100}%`,
                                 }}
@@ -8046,7 +8154,7 @@ export default function POSBilling() {
                                   <span className="text-xs font-bold text-[#000000]">
                                     {item.name}
                                   </span>
-                                  <span className="text-xs font-black text-brand">
+                                  <span className="text-xs font-black text-[#111111]">
                                     ₹{item.revenue.toLocaleString()}
                                   </span>
                                 </div>
@@ -8073,22 +8181,22 @@ export default function POSBilling() {
             )}
 
             {analyticsSubTab === "products" && (
-              <div className="bg-white border border-black/10 rounded-xl p-6 shadow-sm">
+              <div className="bg-white border border-black/10 rounded-2xl p-5 shadow-sm">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
                   <div className="flex items-center gap-3 flex-wrap">
-                    <h3 className="font-bold text-[#000000] text-sm">
+                    <h3 className="font-black text-black text-base">
                       Product Sales Leaderboard
                     </h3>
                     <button
                       onClick={exportProductsExcel}
-                      className="text-[10px] font-black uppercase tracking-wider border-2 border-brand text-brand bg-white hover:bg-brand/5 px-3 py-1.5 rounded-lg flex items-center gap-1.5 cursor-pointer"
+                      className="text-[10px] font-black uppercase tracking-wider border-2 border-brand text-brand bg-white hover:bg-brand/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <Download className="w-3.5 h-3.5" /> Export Excel
                     </button>
                   </div>
 
                   {/* Product Search Input */}
-                  <div className="flex items-center border border-black/10 bg-[#FFFFFF] rounded-lg px-3 py-1.5 gap-2 shadow-xs w-full sm:w-auto animate-in fade-in duration-200">
+                  <div className="flex items-center border border-black/10 bg-white rounded-xl px-3 py-2 gap-2 shadow-xs w-full sm:w-auto focus-within:border-[#C9A063] animate-in fade-in duration-200">
                     <Search className="w-3.5 h-3.5 text-[#000000]" />
                     <input
                       type="text"
@@ -8109,19 +8217,19 @@ export default function POSBilling() {
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="bg-[#FFFFFF] border-b border-black/10">
-                          <th className="p-3 text-[10px] font-bold text-[#000000] uppercase tracking-wider">
+                          <th className="p-3 text-[10px] font-black text-black uppercase tracking-wider">
                             Rank
                           </th>
-                          <th className="p-3 text-[10px] font-bold text-[#000000] uppercase tracking-wider">
+                          <th className="p-3 text-[10px] font-black text-black uppercase tracking-wider">
                             Product Name
                           </th>
-                          <th className="p-3 text-[10px] font-bold text-[#000000] uppercase tracking-wider text-right">
+                          <th className="p-3 text-[10px] font-black text-black uppercase tracking-wider text-right">
                             Qty Sold
                           </th>
-                          <th className="p-3 text-[10px] font-bold text-[#000000] uppercase tracking-wider text-right">
+                          <th className="p-3 text-[10px] font-black text-black uppercase tracking-wider text-right">
                             Revenue
                           </th>
-                          <th className="p-3 text-[10px] font-bold text-[#000000] uppercase tracking-wider">
+                          <th className="p-3 text-[10px] font-black text-black uppercase tracking-wider">
                             Market Share
                           </th>
                         </tr>
@@ -8167,14 +8275,14 @@ export default function POSBilling() {
                                   <td className="p-3 text-xs font-bold text-[#000000] text-right">
                                     {item.qty} pcs
                                   </td>
-                                  <td className="p-3 text-xs font-black text-brand text-right">
+                                  <td className="p-3 text-xs font-black text-[#111111] text-right">
                                     ₹{item.revenue.toLocaleString()}
                                   </td>
                                   <td className="p-3 w-1/4">
                                     <div className="flex items-center gap-3">
                                       <div className="flex-1 h-2 bg-[#F3F4F6] rounded-full overflow-hidden">
                                         <div
-                                          className="h-full bg-brand rounded-full"
+                                          className="h-full bg-gradient-to-r from-brand to-brand rounded-full"
                                           style={{ width: `${share}%` }}
                                         />
                                       </div>
@@ -8206,9 +8314,9 @@ export default function POSBilling() {
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[#000000]">
                         Total Discounts Given
                       </span>
-                      <Percent className="w-4 h-4 text-brand" />
+                      <Percent className="w-4 h-4 text-[#111111]" />
                     </div>
-                    <span className="text-2xl font-black text-brand">
+                    <span className="text-2xl font-black text-[#111111]">
                       ₹
                       {analyticsFilteredOrders
                         .reduce((acc, o) => acc + o.discount, 0)
@@ -8263,7 +8371,7 @@ export default function POSBilling() {
                     </h3>
 
                     {/* Coupons Search Input */}
-                    <div className="flex items-center border border-black/10 bg-[#FFFFFF] rounded-lg px-3 py-1.5 gap-2 shadow-xs w-full sm:w-auto animate-in fade-in duration-200">
+                    <div className="flex items-center border border-black/10 bg-white rounded-xl px-3 py-2 gap-2 shadow-xs w-full sm:w-auto focus-within:border-[#C9A063] animate-in fade-in duration-200">
                       <Search className="w-3.5 h-3.5 text-[#000000]" />
                       <input
                         type="text"
@@ -8285,16 +8393,16 @@ export default function POSBilling() {
                       <table className="w-full text-left border-collapse">
                         <thead>
                           <tr className="bg-[#FFFFFF] border-b border-black/10">
-                            <th className="p-3 text-[10px] font-bold text-[#000000] uppercase tracking-wider">
+                            <th className="p-3 text-[10px] font-black text-black uppercase tracking-wider">
                               Transaction ID
                             </th>
-                            <th className="p-3 text-[10px] font-bold text-[#000000] uppercase tracking-wider">
+                            <th className="p-3 text-[10px] font-black text-black uppercase tracking-wider">
                               Customer Mobile
                             </th>
-                            <th className="p-3 text-[10px] font-bold text-[#000000] uppercase tracking-wider text-right">
+                            <th className="p-3 text-[10px] font-black text-black uppercase tracking-wider text-right">
                               Order Total
                             </th>
-                            <th className="p-3 text-[10px] font-bold text-[#000000] uppercase tracking-wider text-right">
+                            <th className="p-3 text-[10px] font-black text-black uppercase tracking-wider text-right">
                               Discount Applied
                             </th>
                           </tr>
@@ -8351,7 +8459,7 @@ export default function POSBilling() {
                                   <td className="p-3 text-xs font-bold text-right text-[#000000]">
                                     ₹{order.grandTotal.toLocaleString()}
                                   </td>
-                                  <td className="p-3 text-xs font-black text-[#27272A] text-right">
+                                  <td className="p-3 text-xs font-black text-brand-dark text-right">
                                     -₹{order.discount.toLocaleString()}
                                   </td>
                                 </tr>
@@ -8369,141 +8477,94 @@ export default function POSBilling() {
 
         {role === "admin" && activeTab === "expenses" && (
           <div className="flex-1 flex flex-col max-w-[1400px] mx-auto w-full pb-8 pr-2 animate-in fade-in duration-300">
-            {/* Header */}
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6">
+            {/* Header (matches Advance Orders) */}
+            <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 mb-6">
               <div>
-                <h2 className="text-[28px] font-black text-[#000000] tracking-tight flex items-center gap-3">
-                  <Wallet className="w-7 h-7 text-brand" />
-                  Expense Tracker
-                </h2>
-                <p className="text-xs text-[#000000] font-semibold mt-1">
-                  Record what the shop spends. Expenses are offset against sales
-                  to show your real Net Profit on the dashboard.
-                </p>
+                <h2 className="text-[28px] font-black text-black tracking-tight leading-tight whitespace-nowrap">Expense Tracker</h2>
+                <p className="text-xs text-black/70 font-semibold mt-1">Track shop spending against sales</p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={exportExpensesExcel}
-                disabled={expenseStats.count === 0}
-                className="text-[10px] font-black uppercase tracking-wider border-2 border-brand text-brand bg-white hover:bg-brand/5 disabled:opacity-40 px-4 py-2 rounded-xl flex items-center gap-2 cursor-pointer"
-              >
-                <Download className="w-4 h-4" /> Export Excel
-              </button>
-              <button
-                onClick={() => setShowCategoryManager(true)}
-                className="text-[10px] font-black uppercase tracking-wider border-2 border-black/15 text-black bg-white hover:border-brand hover:text-brand px-4 py-2 rounded-xl flex items-center gap-2 cursor-pointer transition-colors"
-              >
-                <Tag className="w-4 h-4" /> Manage Categories
-              </button>
-              {/* Period filter */}
-              <div className="flex flex-wrap items-center gap-1.5 bg-[#FAFAFA] border border-black/10 rounded-xl p-1">
-                {(
-                  [
-                    ["today", "Today"],
-                    ["week", "Week"],
-                    ["month", "Month"],
-                    ["year", "Year"],
-                    ["all", "All"],
-                    ["custom", "Custom"],
-                  ] as [PeriodKey, string][]
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    onClick={() => setExpensePeriod(key)}
-                    className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
-                      expensePeriod === key
-                        ? "bg-brand text-white shadow-sm"
-                        : "text-[#000000] hover:bg-black/5"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+
+              <div className="flex flex-wrap 2xl:flex-nowrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
+                <div className="flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl p-1.5 gap-0.5 shadow-xs max-w-full">
+                  <span className="text-[9px] font-black text-black uppercase tracking-wider px-2">Period:</span>
+                  {(
+                    [
+                      ["all", "All Time"],
+                      ["today", "Today"],
+                      ["week", "This Week"],
+                      ["month", "This Month"],
+                      ["year", "This Year"],
+                    ] as [PeriodKey, string][]
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      onClick={() => {
+                        setExpensePeriod(key);
+                        setExpenseStartDate("");
+                        setExpenseEndDate("");
+                      }}
+                      className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer ${
+                        expensePeriod === key ? "bg-brand text-white shadow-sm" : "text-black hover:bg-black/5"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl px-3 py-2 gap-3 shadow-xs">
+                  <label className="flex items-center gap-1.5">
+                    <span className="text-[9px] font-black uppercase tracking-wider text-black">From:</span>
+                    <DateParts
+                      value={expenseStartDate}
+                      onChange={(v: string) => {
+                        setExpensePeriod("custom");
+                        setExpenseStartDate(v);
+                      }}
+                    />
+                  </label>
+                  <label className="flex items-center gap-1.5">
+                    <span className="text-[9px] font-black uppercase tracking-wider text-black">To:</span>
+                    <DateParts
+                      value={expenseEndDate}
+                      onChange={(v: string) => {
+                        setExpensePeriod("custom");
+                        setExpenseEndDate(v);
+                      }}
+                    />
+                  </label>
+                </div>
+
+                <button
+                  onClick={exportExpensesExcel}
+                  disabled={expenseStats.count === 0}
+                  className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border-2 border-brand bg-white px-4 py-2.5 text-[11px] font-black uppercase tracking-wider text-brand hover:bg-brand/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <Download className="w-4 h-4" /> Export Excel
+                </button>
               </div>
             </div>
 
-            {expensePeriod === "custom" && (
-              <div className="flex flex-wrap items-end gap-3 mb-6 bg-white border border-black/10 rounded-xl p-4">
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#000000] mb-1">
-                    From
-                  </label>
-                  <input
-                    type="date"
-                    value={expenseStartDate}
-                    onChange={(e) => setExpenseStartDate(e.target.value)}
-                    className="bg-[#FAFAFA] border border-black/10 rounded-lg px-3 py-2 text-sm text-[#000000] focus:outline-none focus:border-brand"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#000000] mb-1">
-                    To
-                  </label>
-                  <input
-                    type="date"
-                    value={expenseEndDate}
-                    onChange={(e) => setExpenseEndDate(e.target.value)}
-                    className="bg-[#FAFAFA] border border-black/10 rounded-lg px-3 py-2 text-sm text-[#000000] focus:outline-none focus:border-brand"
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* Summary cards */}
+            {/* Summary cards (match Advance Orders) */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-              <div className="rounded-2xl p-5 shadow-sm text-white bg-gradient-to-br from-brand to-[#18181B]">
-                <div className="flex justify-between items-start mb-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-white/90">
-                    Total Expenses
-                  </span>
-                  <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
-                    <Coins className="w-4 h-4 text-white" />
+              {[
+                {
+                  label: "Total Expenses",
+                  value: `₹${expenseStats.total.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                  icon: <Coins className="w-5 h-5 text-[#DC2626]" />,
+                  tile: "bg-[#FEE2E2]",
+                },
+                { label: "Entries", value: String(expenseStats.count), icon: <Receipt className="w-5 h-5 text-[#2563EB]" />, tile: "bg-[#DBEAFE]" },
+                { label: "Top Category", value: expenseStats.topCategory, icon: <Tag className="w-5 h-5 text-[#16A34A]" />, tile: "bg-[#DCFCE7]" },
+              ].map((c) => (
+                <div key={c.label} className="bg-white border border-black/10 rounded-2xl px-4 py-4 shadow-sm flex justify-between items-center gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-black text-brand uppercase tracking-wider">{c.label}</p>
+                    <p className="text-xl font-black text-black mt-1.5 truncate">{c.value}</p>
                   </div>
+                  <div className={`w-10 h-10 shrink-0 rounded-lg border border-black/5 ${c.tile} flex items-center justify-center`}>{c.icon}</div>
                 </div>
-                <div className="text-2xl font-black">
-                  ₹
-                  {expenseStats.total.toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </div>
-                <div className="text-[9px] text-white/80 font-semibold mt-1 uppercase tracking-wider">
-                  {expensePeriod} period
-                </div>
-              </div>
-              <div className="bg-white border border-black/10 rounded-2xl p-5 shadow-sm">
-                <div className="flex justify-between items-start mb-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#000000]">
-                    Entries
-                  </span>
-                  <div className="w-8 h-8 rounded-full bg-tertiary/10 flex items-center justify-center">
-                    <Receipt className="w-4 h-4 text-tertiary" />
-                  </div>
-                </div>
-                <div className="text-2xl font-black text-[#000000]">
-                  {expenseStats.count}
-                </div>
-                <div className="text-[9px] text-[#000000] font-semibold mt-1">
-                  Expenses recorded
-                </div>
-              </div>
-              <div className="bg-white border border-black/10 rounded-2xl p-5 shadow-sm">
-                <div className="flex justify-between items-start mb-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#000000]">
-                    Top Category
-                  </span>
-                  <div className="w-8 h-8 rounded-full bg-tertiary/10 flex items-center justify-center">
-                    <Tag className="w-4 h-4 text-tertiary" />
-                  </div>
-                </div>
-                <div className="text-lg font-black text-[#000000] truncate">
-                  {expenseStats.topCategory}
-                </div>
-                <div className="text-[9px] text-[#000000] font-semibold mt-1">
-                  Highest spend
-                </div>
-              </div>
+              ))}
             </div>
 
             {/* Two-column: add form + category breakdown */}
@@ -8516,7 +8577,7 @@ export default function POSBilling() {
                 </h3>
                 <form onSubmit={handleAddExpense} className="space-y-3">
                   <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#000000] mb-1">
+                    <label className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">
                       What for?
                     </label>
                     <input
@@ -8524,12 +8585,12 @@ export default function POSBilling() {
                       value={expTitle}
                       onChange={(e) => setExpTitle(e.target.value)}
                       placeholder="e.g. October shop rent"
-                      className="w-full bg-[#FAFAFA] border border-black/10 rounded-lg px-3 py-2 text-sm text-[#000000] focus:outline-none focus:border-brand placeholder:text-black/30"
+                      className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-black focus:outline-none focus:border-[#C9A063] placeholder:text-black/35 placeholder:font-normal"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#000000] mb-1">
+                      <label className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">
                         Amount (₹)
                       </label>
                       <input
@@ -8545,30 +8606,29 @@ export default function POSBilling() {
                           )
                         }
                         placeholder="0.00"
-                        className="w-full bg-[#FAFAFA] border border-black/10 rounded-lg px-3 py-2 text-sm text-[#000000] focus:outline-none focus:border-brand placeholder:text-black/30"
+                        className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-black focus:outline-none focus:border-[#C9A063] placeholder:text-black/35 placeholder:font-normal"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#000000] mb-1">
+                      <label className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">
                         Date
                       </label>
-                      <input
-                        type="date"
+                      <DateParts
                         value={expDate}
-                        onChange={(e) => setExpDate(e.target.value)}
-                        className="w-full bg-[#FAFAFA] border border-black/10 rounded-lg px-3 py-2 text-sm text-[#000000] focus:outline-none focus:border-brand"
+                        onChange={(v: string) => setExpDate(v)}
+                        className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-black focus:outline-none focus:border-[#C9A063]"
                       />
                     </div>
                   </div>
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#000000]">
+                      <label className="block text-[9px] font-black uppercase tracking-wider text-black">
                         Category
                       </label>
                       <button
                         type="button"
                         onClick={() => setShowCategoryManager(true)}
-                        className="text-[10px] font-black uppercase tracking-wider text-brand hover:underline cursor-pointer flex items-center gap-1"
+                        className="text-[9px] font-black uppercase tracking-wider text-brand hover:text-brand-dark cursor-pointer flex items-center gap-1"
                       >
                         <Pencil className="w-3 h-3" /> Manage
                       </button>
@@ -8576,7 +8636,7 @@ export default function POSBilling() {
                     <select
                       value={expCategory}
                       onChange={(e) => setExpCategory(e.target.value)}
-                      className="w-full bg-[#FAFAFA] border border-black/10 rounded-lg px-3 py-2 text-sm text-[#000000] focus:outline-none focus:border-brand cursor-pointer"
+                      className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-black focus:outline-none focus:border-[#C9A063] cursor-pointer"
                     >
                       {allExpenseCategories.map((c) => (
                         <option key={c} value={c}>
@@ -8588,7 +8648,7 @@ export default function POSBilling() {
                   </div>
                   {expCategory === "__custom__" && (
                     <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#000000] mb-1">
+                      <label className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">
                         Custom category name
                       </label>
                       <input
@@ -8596,18 +8656,18 @@ export default function POSBilling() {
                         value={expCustomCategory}
                         onChange={(e) => setExpCustomCategory(e.target.value)}
                         placeholder="e.g. Festival decorations"
-                        className="w-full bg-[#FAFAFA] border border-black/10 rounded-lg px-3 py-2 text-sm text-[#000000] focus:outline-none focus:border-brand placeholder:text-black/30"
+                        className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-black focus:outline-none focus:border-[#C9A063] placeholder:text-black/35 placeholder:font-normal"
                       />
                     </div>
                   )}
                   <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#000000] mb-1">
+                    <label className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">
                       Paid via
                     </label>
                     <select
                       value={expPaymentMode}
                       onChange={(e) => setExpPaymentMode(e.target.value)}
-                      className="w-full bg-[#FAFAFA] border border-black/10 rounded-lg px-3 py-2 text-sm text-[#000000] focus:outline-none focus:border-brand cursor-pointer"
+                      className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-black focus:outline-none focus:border-[#C9A063] cursor-pointer"
                     >
                       {EXPENSE_PAYMENT_MODES.map((m) => (
                         <option key={m} value={m}>
@@ -8617,7 +8677,7 @@ export default function POSBilling() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#000000] mb-1">
+                    <label className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">
                       Notes (optional)
                     </label>
                     <input
@@ -8625,13 +8685,13 @@ export default function POSBilling() {
                       value={expNotes}
                       onChange={(e) => setExpNotes(e.target.value)}
                       placeholder="Reference / supplier / bill no."
-                      className="w-full bg-[#FAFAFA] border border-black/10 rounded-lg px-3 py-2 text-sm text-[#000000] focus:outline-none focus:border-brand placeholder:text-black/30"
+                      className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-black focus:outline-none focus:border-[#C9A063] placeholder:text-black/35 placeholder:font-normal"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={isSavingExpense}
-                    className="w-full mt-1 bg-brand hover:bg-[#27272A] disabled:opacity-60 text-white py-3 rounded-lg font-black text-[11px] uppercase tracking-[0.1em] flex items-center justify-center gap-2 transition-transform active:scale-[0.98] shadow-sm cursor-pointer"
+                    className="w-full mt-1 bg-brand hover:bg-brand-dark disabled:opacity-60 text-white py-3 rounded-xl font-black text-[11px] uppercase tracking-[0.1em] flex items-center justify-center gap-2 transition-transform active:scale-[0.98] shadow-sm cursor-pointer"
                   >
                     {isSavingExpense ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -8704,14 +8764,14 @@ export default function POSBilling() {
             <div className="bg-white border border-black/10 rounded-2xl shadow-sm overflow-hidden">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 p-4 border-b border-black/10">
                 <h3 className="text-sm font-black text-[#000000] uppercase tracking-wider flex items-center gap-2">
-                  <List className="w-4 h-4 text-brand" />
+                  <List className="w-4 h-4 text-[#111111]" />
                   Expense Log
                 </h3>
                 <div className="flex flex-wrap items-center gap-2">
                   <select
                     value={expenseCategoryFilter}
                     onChange={(e) => setExpenseCategoryFilter(e.target.value)}
-                    className="bg-[#FAFAFA] border border-black/10 rounded-lg px-3 py-2 text-xs font-bold text-[#000000] focus:outline-none focus:border-brand cursor-pointer"
+                    className="bg-[#FAFAFA] border border-black/10 rounded-lg px-3 py-2 text-xs font-bold text-[#000000] focus:outline-none focus:border-[#C9A063] cursor-pointer"
                   >
                     <option value="ALL">All categories</option>
                     {expenseStats.allCategories.map((c) => (
@@ -8727,7 +8787,7 @@ export default function POSBilling() {
                       value={expenseSearch}
                       onChange={(e) => setExpenseSearch(e.target.value)}
                       placeholder="Search expenses…"
-                      className="bg-[#FAFAFA] border border-black/10 rounded-lg pl-8 pr-3 py-2 text-xs text-[#000000] focus:outline-none focus:border-brand placeholder:text-black/30 w-44"
+                      className="bg-[#FAFAFA] border border-black/10 rounded-lg pl-8 pr-3 py-2 text-xs text-[#000000] focus:outline-none focus:border-[#C9A063] placeholder:text-black/35 placeholder:font-normal w-44"
                     />
                   </div>
                 </div>
@@ -8867,7 +8927,7 @@ export default function POSBilling() {
                   <div className="flex justify-between items-center mb-6 pb-4 border-b border-black/10">
                     <div className="flex items-center gap-2.5">
                       <div className="w-9 h-9 rounded-xl bg-brand/10 flex items-center justify-center">
-                        <Pencil className="w-4 h-4 text-brand" />
+                        <Pencil className="w-4 h-4 text-[#111111]" />
                       </div>
                       <div>
                         <h3 className="text-lg font-black text-[#000000]">
@@ -8881,7 +8941,7 @@ export default function POSBilling() {
                     <button
                       type="button"
                       onClick={() => setEditingExpense(null)}
-                      className="w-8 h-8 rounded-full bg-black/5 hover:bg-black/10 flex items-center justify-center text-black/60 hover:text-black cursor-pointer"
+                      className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border border-black/10 bg-white text-black hover:bg-brand hover:border-brand hover:text-white transition-colors cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -8889,8 +8949,8 @@ export default function POSBilling() {
 
                   <form onSubmit={handleSaveEditExpense} className="space-y-4">
                     <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#000000] mb-1">
-                        What for? <span className="text-brand">*</span>
+                      <label className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">
+                        What for? <span className="text-[#111111]">*</span>
                       </label>
                       <input
                         type="text"
@@ -8898,14 +8958,14 @@ export default function POSBilling() {
                         onChange={(e) => setEditTitle(e.target.value)}
                         placeholder="e.g. October shop rent"
                         required
-                        className="w-full bg-[#FAFAFA] border border-black/10 rounded-lg px-3 py-2.5 text-sm text-[#000000] focus:outline-none focus:border-brand"
+                        className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-black focus:outline-none focus:border-[#C9A063]"
                       />
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[10px] font-bold uppercase tracking-wider text-[#000000] mb-1">
-                          Amount (₹) <span className="text-brand">*</span>
+                        <label className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">
+                          Amount (₹) <span className="text-[#111111]">*</span>
                         </label>
                         <input
                           type="number"
@@ -8919,31 +8979,30 @@ export default function POSBilling() {
                           }
                           placeholder="0.00"
                           required
-                          className="w-full bg-[#FAFAFA] border border-black/10 rounded-lg px-3 py-2.5 text-sm text-[#000000] focus:outline-none focus:border-brand"
+                          className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-black focus:outline-none focus:border-[#C9A063]"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-bold uppercase tracking-wider text-[#000000] mb-1">
-                          Date <span className="text-brand">*</span>
+                        <label className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">
+                          Date <span className="text-[#111111]">*</span>
                         </label>
-                        <input
-                          type="date"
+                        <DateParts
                           value={editDate}
-                          onChange={(e) => setEditDate(e.target.value)}
+                          onChange={(v: string) => setEditDate(v)}
                           required
-                          className="w-full bg-[#FAFAFA] border border-black/10 rounded-lg px-3 py-2.5 text-sm text-[#000000] focus:outline-none focus:border-brand"
+                          className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-black focus:outline-none focus:border-[#C9A063]"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#000000] mb-1">
+                      <label className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">
                         Category
                       </label>
                       <select
                         value={editCategory}
                         onChange={(e) => setEditCategory(e.target.value)}
-                        className="w-full bg-[#FAFAFA] border border-black/10 rounded-lg px-3 py-2.5 text-sm text-[#000000] focus:outline-none focus:border-brand cursor-pointer"
+                        className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-black focus:outline-none focus:border-[#C9A063] cursor-pointer"
                       >
                         {allExpenseCategories.map((c) => (
                           <option key={c} value={c}>
@@ -8956,7 +9015,7 @@ export default function POSBilling() {
 
                     {editCategory === "__custom__" && (
                       <div>
-                        <label className="block text-[10px] font-bold uppercase tracking-wider text-[#000000] mb-1">
+                        <label className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">
                           Custom category name
                         </label>
                         <input
@@ -8964,19 +9023,19 @@ export default function POSBilling() {
                           value={editCustomCategory}
                           onChange={(e) => setEditCustomCategory(e.target.value)}
                           placeholder="e.g. Festival decorations"
-                          className="w-full bg-[#FAFAFA] border border-black/10 rounded-lg px-3 py-2.5 text-sm text-[#000000] focus:outline-none focus:border-brand"
+                          className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-black focus:outline-none focus:border-[#C9A063]"
                         />
                       </div>
                     )}
 
                     <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#000000] mb-1">
+                      <label className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">
                         Paid via
                       </label>
                       <select
                         value={editPaymentMode}
                         onChange={(e) => setEditPaymentMode(e.target.value)}
-                        className="w-full bg-[#FAFAFA] border border-black/10 rounded-lg px-3 py-2.5 text-sm text-[#000000] focus:outline-none focus:border-brand cursor-pointer"
+                        className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-black focus:outline-none focus:border-[#C9A063] cursor-pointer"
                       >
                         {EXPENSE_PAYMENT_MODES.map((m) => (
                           <option key={m} value={m}>
@@ -8987,7 +9046,7 @@ export default function POSBilling() {
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#000000] mb-1">
+                      <label className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">
                         Notes (optional)
                       </label>
                       <input
@@ -8995,7 +9054,7 @@ export default function POSBilling() {
                         value={editNotes}
                         onChange={(e) => setEditNotes(e.target.value)}
                         placeholder="Reference / supplier / bill no."
-                        className="w-full bg-[#FAFAFA] border border-black/10 rounded-lg px-3 py-2.5 text-sm text-[#000000] focus:outline-none focus:border-brand"
+                        className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-black focus:outline-none focus:border-[#C9A063]"
                       />
                     </div>
 
@@ -9011,7 +9070,7 @@ export default function POSBilling() {
                       <button
                         type="submit"
                         disabled={isSavingEditExpense}
-                        className="px-6 py-2.5 rounded-xl bg-brand hover:bg-[#27272A] disabled:opacity-60 text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-transform active:scale-98 shadow-sm cursor-pointer"
+                        className="px-6 py-2.5 rounded-xl bg-brand hover:bg-brand-dark disabled:opacity-60 text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-transform active:scale-98 shadow-sm cursor-pointer"
                       >
                         {isSavingEditExpense && <Loader2 className="w-4 h-4 animate-spin" />}
                         {isSavingEditExpense ? "Saving…" : "Save Changes"}
@@ -9024,26 +9083,109 @@ export default function POSBilling() {
           </div>
         )}
 
-        {role === "admin" && activeTab === "inventory" && (
-          <div className="max-w-[1400px] mx-auto w-full pr-2 mb-5">
-            <div className="inline-flex items-center gap-1 rounded-2xl border border-gray-200 bg-white p-1.5 shadow-sm">
-              {([
-                ["products", "Products & Stock", Boxes],
-                ["movements", "Stock Movements", History],
-              ] as const).map(([key, label, Icon]) => (
-                <button
-                  key={key}
-                  onClick={() => setInventoryView(key)}
-                  className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
-                    inventoryView === key ? "bg-brand text-white shadow-sm" : "text-black hover:bg-gray-50"
-                  }`}
-                >
-                  <Icon className="w-4 h-4" /> {label}
-                </button>
-              ))}
+        {role === "admin" && activeTab === "inventory" && (() => {
+          const stockable = inventoryProducts.filter((p) => p.itemType !== "service");
+          const units = stockable.reduce((n, p) => n + Math.max(0, Number(p.stockQuantity ?? 0)), 0);
+          const value = stockable.reduce((n, p) => n + productStockValue(p), 0);
+          const cards = [
+            { label: "Products", value: String(inventoryProducts.length), sub: `${categories.length} categories`, Icon: Boxes, tile: "bg-brand/15 text-brand-dark" },
+            { label: "Units In Stock", value: units.toLocaleString("en-IN"), sub: "Across all products", Icon: Package, tile: "bg-[#DBEAFE] text-[#2563EB]" },
+            { label: "Stock Value", value: `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`, sub: "At selling price", Icon: IndianRupee, tile: "bg-[#DCFCE7] text-[#16A34A]" },
+            { label: "Need Restock", value: String(lowStockProducts.length), sub: outOfStockCount > 0 ? `${outOfStockCount} out of stock` : "Low or out of stock", Icon: AlertTriangle, tile: "bg-[#FEE2E2] text-[#DC2626]" },
+          ];
+          return (
+            <div className="max-w-[1400px] mx-auto w-full pr-2 mb-5 space-y-4 animate-in fade-in duration-300">
+              <div className="">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                  <div className="min-w-0">
+                    <div>
+                      <h2 className="text-[28px] font-black text-black tracking-tight leading-tight">Inventory</h2>
+                      <p className="text-xs text-black/70 font-semibold mt-1">Products, stock levels and categories in one place.</p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5 xl:justify-end">
+                  <div className="inline-flex items-center gap-0.5 rounded-2xl border border-black/10 bg-white p-1.5 shadow-xs">
+                    <span className="text-[9px] font-black text-black uppercase tracking-wider px-2">View:</span>
+                    {([
+                      ["products", "Products & Stock", Boxes],
+                      ["movements", "Stock Movements", History],
+                    ] as const).map(([key, label, Icon]) => (
+                      <button
+                        key={key}
+                        onClick={() => setInventoryView(key)}
+                        className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[10px] font-black uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer ${
+                          inventoryView === key ? "bg-brand text-white shadow-sm" : "text-black hover:bg-black/5"
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" /> {label}
+                      </button>
+                    ))}
+                  </div>
+                  {inventoryView === "products" && (
+                    <>
+                      <button
+                        onClick={exportInventoryCSV}
+                        className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border-2 border-brand bg-white px-4 py-2.5 text-[11px] font-black uppercase tracking-wider text-brand hover:bg-brand/10 transition-colors cursor-pointer"
+                      >
+                        <Download className="w-4 h-4" /> Export CSV
+                      </button>
+                      <button
+                        onClick={() => {
+                          setBarcodeForProductId(null);
+                          setShowBarcodeModal(true);
+                        }}
+                        className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border-2 border-black/10 bg-white px-4 py-2.5 text-[11px] font-black uppercase tracking-wider text-black hover:border-brand hover:text-brand transition-colors cursor-pointer"
+                      >
+                        <ScanBarcode className="w-4 h-4" /> Barcode
+                      </button>
+                      <button
+                        onClick={() => {
+                          setNewCategoryName("");
+                          setEditingCategoryId(null);
+                          setEditCategoryName("");
+                          setShowCategoryModal(true);
+                        }}
+                        className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border-2 border-black/10 bg-white px-4 py-2.5 text-[11px] font-black uppercase tracking-wider text-black hover:border-brand hover:text-brand transition-colors cursor-pointer"
+                      >
+                        <Tag className="w-4 h-4" /> Categories
+                      </button>
+                      <button
+                        onClick={() => setShowStockAlertSettings(true)}
+                        className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border-2 border-black/10 bg-white px-4 py-2.5 text-[11px] font-black uppercase tracking-wider text-black hover:border-brand hover:text-brand transition-colors cursor-pointer"
+                      >
+                        <Bell className="w-4 h-4" /> Stock Alert
+                      </button>
+                      <button
+                        onClick={() => {
+                          resetCatalogForm();
+                          setEditingCatalogId(null);
+                          setCatalogTargetRowId(null);
+                          setShowCatalogModal(true);
+                        }}
+                        className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border-2 border-brand bg-brand px-4 py-2.5 text-[11px] font-black uppercase tracking-wider text-white hover:bg-brand-dark hover:border-brand-dark transition-colors cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" /> Add Product
+                      </button>
+                    </>
+                  )}
+                  </div>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                {cards.map((c) => (
+                  <div key={c.label} className="flex items-center justify-between rounded-2xl border border-black/10 bg-white px-4 py-4 shadow-sm">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-brand">{c.label}</p>
+                      <p className="mt-1.5 truncate text-xl font-black text-black">{c.value}</p>
+                      <p className="text-[10px] font-semibold text-black/50">{c.sub}</p>
+                    </div>
+                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-black/5 ${c.tile}`}><c.Icon className="w-[18px] h-[18px]" /></div>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {role === "admin" && activeTab === "inventory" && inventoryView === "movements" && (
           <div className="flex-1 max-w-[1400px] mx-auto w-full pb-8 pr-2">
@@ -9061,113 +9203,113 @@ export default function POSBilling() {
 
         {role === "admin" && activeTab === "inventory" && inventoryView === "products" && (
           <div className="flex-1 flex flex-col max-w-[1400px] mx-auto w-full pb-8 pr-2 animate-in fade-in duration-300">
-            <div className="flex flex-col gap-4 mb-6">
-              <div>
-                <h2 className="text-[28px] font-black text-[#000000] tracking-tight flex items-center gap-3">
-                  <Boxes className="w-7 h-7 text-brand" />
-                  Inventory
-                </h2>
-                <p className="text-xs text-[#000000] font-semibold mt-1">
-                  Manage products and categories — add, edit and delete.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 w-full">
-                <div className="relative flex-1 min-w-[200px]">
-                  <Search className="w-3.5 h-3.5 text-[#000000]/40 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    placeholder="Search products…"
-                    className="pl-9 pr-3 py-2 bg-white border border-black/10 rounded-lg text-xs font-semibold focus:outline-none focus:border-brand w-full"
-                    value={inventorySearch}
-                    onChange={(e) => setInventorySearch(e.target.value)}
-                  />
+            <div className="flex flex-col gap-4 mb-5">
+              {!shopPrefs.lowStockAlarm ? (
+                <div className="flex items-center gap-2 rounded-2xl border border-black/10 bg-white px-4 py-2.5 text-xs font-semibold text-black/60">
+                  <Bell className="w-4 h-4 text-gray-400" />
+                  Stock alerts are switched off.
+                  <button
+                    type="button"
+                    onClick={() => setShowStockAlertSettings(true)}
+                    className="font-black text-brand hover:text-brand-dark underline-offset-2 hover:underline cursor-pointer"
+                  >
+                    Turn them on
+                  </button>
                 </div>
-                <button
-                  onClick={exportInventoryCSV}
-                  className="text-[10px] font-bold text-[#000000] bg-white border border-black/10 hover:bg-[#FAFAFA] px-3 py-2 rounded-lg uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5 text-brand" /> Inventory CSV
-                </button>
-                <button
-                  onClick={() => setShowBarcodeModal(true)}
-                  className="text-[10px] font-bold text-[#000000] bg-white border border-black/10 hover:bg-[#FAFAFA] px-3 py-2 rounded-lg uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Printer className="w-3.5 h-3.5" /> Add Barcode
-                </button>
-                <button
-                  onClick={() => {
-                    setNewCategoryName("");
-                    setEditingCategoryId(null);
-                    setEditCategoryName("");
-                    setShowCategoryModal(true);
-                  }}
-                  className="text-[10px] font-bold text-brand bg-white border border-brand/40 hover:bg-brand/10 px-3 py-2 rounded-lg uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Tag className="w-3.5 h-3.5" /> Manage Categories
-                </button>
-                <button
-                  onClick={() => {
-                    resetCatalogForm();
-                    setEditingCatalogId(null);
-                    setCatalogTargetRowId(null);
-                    setShowCatalogModal(true);
-                  }}
-                  className="text-[10px] font-bold text-white bg-brand hover:bg-[#27272A] px-3 py-2 rounded-lg uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Add Product
-                </button>
+              ) : lowStockProducts.length > 0 ? (
+                <div className="rounded-2xl border border-[#F59E0B]/40 bg-gradient-to-r from-[#FEF3C7] to-white px-4 py-3 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F59E0B] text-white"><AlertTriangle className="w-4 h-4" /></span>
+                      <div>
+                        <p className="text-sm font-black text-amber-900">
+                          {lowStockProducts.length} product{lowStockProducts.length === 1 ? "" : "s"} need restocking
+                          {outOfStockCount > 0 && <span className="text-red-700"> &middot; {outOfStockCount} out of stock</span>}
+                        </p>
+                        <p className="text-[11px] font-semibold text-amber-800">
+                          {lowStockProducts.slice(0, 4).map((p) => `${p.name} (${p.stockQuantity ?? 0})`).join(", ")}
+                          {lowStockProducts.length > 4 ? ` +${lowStockProducts.length - 4} more` : ""}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setShowLowStockOnly((v) => !v)}
+                        className="text-[10px] font-black uppercase tracking-wider px-3 py-2 rounded-xl bg-brand text-white hover:bg-brand-dark hover:text-white transition-colors cursor-pointer"
+                      >
+                        {showLowStockOnly ? "Show all products" : "Show low stock only"}
+                      </button>
+                      {alarmDismissed && (
+                        <button
+                          onClick={() => setAlarmDismissed(false)}
+                          className="text-[10px] font-black uppercase tracking-wider px-3 py-2 rounded-xl bg-white border border-black/10 text-black hover:bg-black/5 transition-colors cursor-pointer"
+                        >
+                          Re-arm alarm
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-800">
+                  <Bell className="w-4 h-4" />
+                  Stock alerts are on. Every product is above its alert limit.
+                </div>
+              )}
+              <div className="bg-white border border-black/10 rounded-2xl p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <label className="block">
+                  <span className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">Search Product</span>
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-black/50 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Name, code or barcode..."
+                      className="w-full bg-white border border-black/10 rounded-xl pl-9 pr-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-[#C9A063]"
+                      value={inventorySearch}
+                      onChange={(e) => setInventorySearch(e.target.value)}
+                    />
+                  </div>
+                </label>
+                <label className="block">
+                  <span className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">Category</span>
+                  <select value={inventoryCategoryFilter} onChange={(e) => setInventoryCategoryFilter(e.target.value)} className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-bold focus:outline-none focus:border-[#C9A063] cursor-pointer">
+                    <option value="ALL">All Categories</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.name}>{c.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">Stock Status</span>
+                  <select
+                    value={showLowStockOnly ? "LOW" : inventoryStockFilter}
+                    onChange={(e) => {
+                      setShowLowStockOnly(false);
+                      setInventoryStockFilter(e.target.value as "ALL" | "IN" | "LOW" | "OUT");
+                    }}
+                    className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-bold focus:outline-none focus:border-[#C9A063] cursor-pointer"
+                  >
+                    <option value="ALL">All Stock</option>
+                    <option value="IN">In Stock</option>
+                    <option value="LOW">Low Stock</option>
+                    <option value="OUT">Out of Stock</option>
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">Shown In Billing</span>
+                  <select value={inventoryVisibilityFilter} onChange={(e) => setInventoryVisibilityFilter(e.target.value as "ALL" | "SHOWN" | "HIDDEN")} className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-bold focus:outline-none focus:border-[#C9A063] cursor-pointer">
+                    <option value="ALL">All Products</option>
+                    <option value="SHOWN">Shown in Billing</option>
+                    <option value="HIDDEN">Hidden in Billing</option>
+                  </select>
+                </label>
               </div>
             </div>
 
-            {inventoryProducts.length > 0 && (
-              <div className="mb-4 space-y-3">
-                {(stockCounts.low > 0 || stockCounts.out > 0) && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5">
-                    <p className="text-xs font-bold text-amber-900">
-                      ⚠ Stock alert: {stockCounts.low} product{stockCounts.low === 1 ? "" : "s"} running low
-                      {stockCounts.out > 0 ? `, ${stockCounts.out} out of stock` : ""}.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setInventoryStockFilter(stockCounts.low > 0 ? "low" : "out")}
-                      className="rounded-lg bg-amber-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-amber-700"
-                    >
-                      Show them
-                    </button>
-                  </div>
-                )}
-                <div className="flex flex-wrap items-center gap-2">
-                  {([
-                    ["all", "All", inventoryProducts.length],
-                    ["in", "In stock", stockCounts.in],
-                    ["low", "Low", stockCounts.low],
-                    ["out", "Out", stockCounts.out],
-                  ] as const).map(([key, label, n]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setInventoryStockFilter(key)}
-                      className={`rounded-full border px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-colors ${
-                        inventoryStockFilter === key
-                          ? "border-brand bg-brand text-white"
-                          : key === "low" && n > 0
-                            ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                            : key === "out" && n > 0
-                              ? "border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
-                              : "border-black/10 bg-white text-black hover:bg-gray-50"
-                      }`}
-                    >
-                      {label} ({n})
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
             {inventoryProducts.length === 0 ? (
-              <div className="bg-white border border-black/10 rounded-xl p-12 text-center">
-                <div className="w-14 h-14 rounded-full bg-brand/10 flex items-center justify-center mx-auto mb-4">
-                  <Boxes className="w-7 h-7 text-brand" />
+              <div className="bg-white border border-black/10 rounded-2xl p-12 text-center shadow-sm">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-brand-soft via-brand to-brand flex items-center justify-center mx-auto mb-4 text-black">
+                  <Boxes className="w-7 h-7" />
                 </div>
                 <p className="text-base font-bold text-[#000000]">
                   No products yet.
@@ -9176,7 +9318,7 @@ export default function POSBilling() {
                   Add your first product to start managing your catalog.
                 </p>
                 {seedResult && (
-                  <p className="text-xs font-semibold text-[#27272A] bg-[#F0FDF4] border border-green-200 rounded-lg px-3 py-2 mb-3 max-w-sm mx-auto">{seedResult}</p>
+                  <p className="text-xs font-semibold text-brand-dark bg-[#F0FDF4] border border-green-200 rounded-lg px-3 py-2 mb-3 max-w-sm mx-auto">{seedResult}</p>
                 )}
                 <div className="flex flex-wrap gap-2 justify-center">
                 <button
@@ -9186,30 +9328,22 @@ export default function POSBilling() {
                     setCatalogTargetRowId(null);
                     setShowCatalogModal(true);
                   }}
-                  className="text-[10px] font-bold text-white bg-brand hover:bg-brand px-4 py-2 rounded-lg uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="text-[10px] font-black text-white bg-brand hover:bg-brand-dark hover:text-white px-4 py-2.5 rounded-xl uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> Add First Product
                 </button>
                 </div>
               </div>
             ) : (
-              <div className="bg-white border border-black/10 rounded-xl overflow-hidden">
+              <div className="bg-white border border-black/10 rounded-2xl overflow-hidden shadow-sm">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse min-w-[700px]">
-                    <thead className="bg-[#FAFAFA] border-b border-black/10 select-none">
+                  <table className="w-full text-left border-collapse min-w-[1000px]">
+                    <thead className="border-b border-black/10 select-none">
                       <tr>
-                        <th className="p-3 text-[10px] font-black text-[#000000] uppercase tracking-wider">
-                          Product
-                        </th>
-                        <th className="p-3 text-[10px] font-black text-[#000000] uppercase tracking-wider text-right">
-                          Stock
-                        </th>
-                        <th className="p-3 text-[10px] font-black text-[#000000] uppercase tracking-wider text-right">
-                          Price
-                        </th>
-                        <th className="p-3 text-[10px] font-black text-[#000000] uppercase tracking-wider text-right">
-                          Actions
-                        </th>
+                        {["Product", "Category", "Stock", "Cost / Price", "Stock Value", "Status"].map((h, i) => (
+                          <th key={h} className={`px-4 py-4 text-[11px] font-black text-black uppercase tracking-wider ${i >= 2 && i <= 4 ? "text-right" : ""}`}>{h}</th>
+                        ))}
+                        <th className="px-4 py-4 text-[11px] font-black text-black uppercase tracking-wider text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-black/5">
@@ -9217,137 +9351,163 @@ export default function POSBilling() {
                         const isExpanded = expandedProductId === p.id;
                         return (
                           <React.Fragment key={p.id}>
-                            <tr
-                              className="hover:bg-[#FAFAFA] cursor-pointer transition-colors"
-                              onClick={() =>
-                                setExpandedProductId(isExpanded ? null : p.id)
-                              }
-                            >
-                              <td className="p-3">
-                                <div className="flex items-start gap-2.5">
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setExpandedProductId(isExpanded ? null : p.id);
-                                    }}
-                                    className={`mt-0.5 w-6 h-6 rounded-md flex items-center justify-center transition-all shrink-0 cursor-pointer ${
-                                      isExpanded
-                                        ? "bg-brand text-white shadow-xs"
-                                        : "bg-black/5 hover:bg-black/15 text-black/70 hover:text-black"
-                                    }`}
-                                    title={
-                                      isExpanded
-                                        ? "Click to collapse details"
-                                        : "Click dropdown to open product details"
-                                    }
-                                    aria-label="Toggle details dropdown"
-                                  >
-                                    <ChevronDown
-                                      className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                                        isExpanded ? "rotate-180 text-white" : ""
-                                      }`}
-                                    />
-                                  </button>
-                                  <div className="flex-1 min-w-0">
-                                    <div className="text-sm font-bold text-[#000000] flex items-center gap-2 flex-wrap">
-                                      <span>{p.name}</span>
-                                      {p.showInBilling === false && (
-                                        <span className="text-[8px] font-black uppercase tracking-wider bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded">
-                                          Hidden in billing
+                            {(() => {
+                              const stock = Number(p.stockQuantity ?? 0);
+                              const limit = stockLimitOf(p);
+                              const low = p.variants && p.variants.length > 0 ? variantIsLow(p) : p.itemType !== "service" && stock <= limit;
+                              const isService = p.itemType === "service";
+                              const status = isService
+                                ? { label: "Service", cls: "bg-[#F4F4F5] text-[#52525B] border-black/10" }
+                                : stock <= 0
+                                  ? { label: "Out of Stock", cls: "bg-[#FEE2E2] text-[#B91C1C] border-[#DC2626]/30" }
+                                  : low
+                                    ? { label: "Low Stock", cls: "bg-[#FEF3C7] text-[#92400E] border-[#F59E0B]/40" }
+                                    : { label: "In Stock", cls: "bg-[#DCFCE7] text-[#166534] border-[#16A34A]/40" };
+                              const barCls = stock <= 0 ? "bg-[#DC2626]" : low ? "bg-[#F59E0B]" : "bg-[#16A34A]";
+                              const code = p.barcode || p.sku || "";
+                              return (
+                            <tr className="hover:bg-brand-tint transition-colors">
+                              <td className="px-4 py-3.5">
+                                <div className="flex items-center">
+                                  <div className="min-w-0">
+                                    <p className="truncate text-sm font-black text-black">{p.name}</p>
+                                    {(() => {
+                                      const hasVariants = !!(p.variants && p.variants.length > 0);
+                                      const missing = hasVariants ? p.variants!.filter((v) => !(v.barcode || "").trim()).length : 0;
+                                      const noCodePill = (text: string) => (
+                                        <span className="mt-0.5 inline-flex items-center gap-1 rounded-md border border-[#F59E0B]/40 bg-[#FEF3C7] px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#92400E]">
+                                          <ScanBarcode className="w-3 h-3" /> {text}
                                         </span>
-                                      )}
-                                      <span
+                                      );
+                                      if (hasVariants) {
+                                        return (
+                                          <div className="flex flex-wrap items-center gap-1.5">
+                                            <span className="font-mono text-[10px] font-bold text-black/45">
+                                              {p.variants!.length} size{p.variants!.length === 1 ? "" : "s"} / colour{p.variants!.length === 1 ? "" : "s"}
+                                            </span>
+                                            {missing > 0 &&
+                                              noCodePill(missing === p.variants!.length ? "Barcode not generated" : `${missing} without barcode`)}
+                                          </div>
+                                        );
+                                      }
+                                      return (p.barcode || "").trim() ? (
+                                        <p className="truncate font-mono text-[10px] font-bold text-black/45">{p.barcode}</p>
+                                      ) : (
+                                        noCodePill("Barcode not generated")
+                                      );
+                                    })()}
+                                    {p.variants && p.variants.length > 0 && (
+                                      <button
+                                        type="button"
                                         onClick={(e) => {
                                           e.stopPropagation();
                                           setExpandedProductId(isExpanded ? null : p.id);
                                         }}
-                                        className="text-[9px] text-brand hover:underline font-bold cursor-pointer inline-flex items-center gap-0.5"
+                                        className="mt-1 inline-flex items-center gap-1 rounded-md border border-[#C9A063]/40 bg-brand-soft px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-brand-dark hover:bg-brand-soft transition-colors cursor-pointer"
                                       >
-                                        {isExpanded ? "▲ Hide Details" : "▼ Open in detail"}
-                                      </span>
-                                    </div>
-                                    {p.nameTa && (
-                                      <div className="text-[11px] font-semibold text-[#000000]/70 mt-0.5">
-                                        {p.nameTa}
-                                      </div>
-                                    )}
-                                    {p.desc && (
-                                      <div className="text-[10px] font-semibold text-[#000000]/60 mt-0.5">
-                                        {p.desc}
-                                      </div>
-                                    )}
-                                    {p.variants && p.variants.length > 0 && (
-                                      <div className="text-[9px] font-bold text-brand mt-0.5 uppercase tracking-wider">
-                                        {p.variants.length} variant{p.variants.length === 1 ? "" : "s"}
-                                      </div>
+                                        {isExpanded ? "Hide variants" : "Show variants"}
+                                        <ChevronDown className={`w-3 h-3 transition-transform ${isExpanded ? "rotate-180" : ""}`} />
+                                      </button>
                                     )}
                                   </div>
                                 </div>
                               </td>
-                              <td className="p-3 text-right">
-                                {(() => {
-                                  const stock = p.stockQuantity ?? 0;
-                                  const low =
-                                    (p.lowStockAlert ?? 0) > 0 && stock <= (p.lowStockAlert ?? 0);
-                                  return (
-                                    <span
-                                      className={`text-sm font-black ${
-                                        stock === 0
-                                          ? "text-[#DC2626]"
-                                          : low
-                                            ? "text-[#B45309]"
-                                            : "text-[#000000]"
-                                      }`}
-                                      title={low ? "Low stock" : undefined}
-                                    >
+                              <td className="px-4 py-3.5">
+                                <span className="inline-block rounded-lg border border-[#C9A063]/40 bg-brand/10 px-2 py-1 text-[10px] font-black uppercase tracking-wider text-brand-dark">
+                                  {p.category || "General"}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3.5 text-right">
+                                {isService ? (
+                                  <span className="text-xs font-bold text-black/40">—</span>
+                                ) : p.variants && p.variants.length > 0 ? (
+                                  <span title="See each size / colour in the variant rows" className="inline-block rounded-lg border border-[#C9A063]/40 bg-brand-soft px-2 py-1 text-[10px] font-black uppercase tracking-wider text-brand-dark">Variant</span>
+                                ) : (
+                                  <div className="flex flex-col items-end">
+                                    <span className={`inline-flex items-center gap-1.5 text-base font-black ${stock <= 0 ? "text-[#DC2626]" : low ? "text-[#B45309]" : "text-black"}`}>
+                                      <span className={`h-2 w-2 rounded-full ${barCls}`} />
                                       {stock}
                                     </span>
+                                    {limit > 0 && !(p.variants && p.variants.length > 0) && <span className="text-[9px] font-semibold text-black/40">Alert at {limit}</span>}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="px-4 py-3.5 text-right">
+                                {(() => {
+                                  const fmt = (n: number) => n.toLocaleString("en-IN", { minimumFractionDigits: 2 });
+                                  const short = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+                                  const pr = productRange(p, "price");
+                                  const co = productRange(p, "cost");
+                                  if (p.variants && p.variants.length > 0) {
+                                    return (
+                                      <span
+                                        title="Each size / colour has its own price: see the variant rows"
+                                        className="inline-block rounded-lg border border-[#C9A063]/40 bg-brand-soft px-2 py-1 text-[10px] font-black uppercase tracking-wider text-brand-dark"
+                                      >
+                                        Variant
+                                      </span>
+                                    );
+                                  }
+                                  return (
+                                    <>
+                                      <p className="text-sm font-black text-brand whitespace-nowrap">
+                                        {pr.min === pr.max ? `₹${fmt(pr.min)}` : `₹${short(pr.min)} – ₹${short(pr.max)}`}
+                                      </p>
+                                      <p className="text-[10px] font-bold text-black/45 whitespace-nowrap">
+                                        Cost {co.min === co.max ? `₹${fmt(co.min)}` : `₹${short(co.min)} – ₹${short(co.max)}`}
+                                      </p>
+                                    </>
                                   );
                                 })()}
                               </td>
-                              <td className="p-3 text-right text-sm font-black text-[#000000]">
-                                ₹
-                                {(p.price ?? 0).toLocaleString(undefined, {
-                                  minimumFractionDigits: 2,
-                                })}
+                              <td className="px-4 py-3.5 text-right text-sm font-black text-black">
+                                {p.variants && p.variants.length > 0
+                                  ? <span title="See each size / colour in the variant rows" className="inline-block rounded-lg border border-[#C9A063]/40 bg-brand-soft px-2 py-1 text-[10px] font-black uppercase tracking-wider text-brand-dark">Variant</span>
+                                  : `₹${productStockValue(p).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`}
                               </td>
-                              <td className="p-3 text-right">
+                              <td className="px-4 py-3.5">
+                                <div className="flex flex-col items-start gap-1">
+                                  <span className={`rounded-lg border px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${status.cls}`}>{status.label}</span>
+                                  {p.showInBilling === false && (
+                                    <span className="rounded-md bg-black/5 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-black/50">Hidden in billing</span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="px-4 py-4 text-right">
                                 <div
                                   className="flex justify-end gap-1.5"
                                   onClick={(e) => e.stopPropagation()}
                                 >
                                   <button
-                                    onClick={() => setExpandedProductId(isExpanded ? null : p.id)}
-                                    className={`text-[10px] font-bold px-2.5 py-1.5 rounded uppercase tracking-wider transition-all cursor-pointer inline-flex items-center gap-1 ${
-                                      isExpanded
-                                        ? "bg-brand text-white shadow-xs"
-                                        : "text-brand hover:bg-brand/10 border border-brand/30"
-                                    }`}
-                                    title={
-                                      isExpanded
-                                        ? "Collapse product details"
-                                        : "Open product details"
-                                    }
+                                    onClick={() => {
+                                      setAdjustVariantId(null);
+                                      setAdjustProduct(p);
+                                    }}
+                                    title="Adjust stock"
+                                    className="flex items-center justify-center w-8 h-8 rounded-lg transition-colors cursor-pointer bg-brand/15 hover:bg-brand/30 text-brand-dark"
                                   >
-                                    <ChevronDown
-                                      className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                                        isExpanded ? "rotate-180" : ""
-                                      }`}
-                                    />
-                                    {isExpanded ? "Close" : "Details"}
+                                    <SlidersHorizontal className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      if (p.variants && p.variants.length > 0) {
+                                        setExpandedProductId(p.id);
+                                        return;
+                                      }
+                                      setBarcodeForProductId(String(p.id));
+                                      setShowBarcodeModal(true);
+                                    }}
+                                    title={p.variants && p.variants.length > 0 ? "Each size / colour has its own barcode: open the list" : `Print barcode labels for the ${Number(p.stockQuantity ?? 0)} in stock`}
+                                    className="flex items-center justify-center w-8 h-8 rounded-lg transition-colors cursor-pointer bg-black/5 hover:bg-black/10 text-black"
+                                  >
+                                    <ScanBarcode className="w-4 h-4" />
                                   </button>
                                   <button
                                     onClick={() => openEditCatalog(p)}
-                                    className="text-[10px] font-bold text-brand hover:text-white hover:bg-brand border border-brand/30 px-2.5 py-1.5 rounded uppercase tracking-wider transition-colors cursor-pointer inline-flex items-center gap-1"
+                                    title="Edit product"
+                                    className="flex items-center justify-center w-8 h-8 rounded-lg transition-colors cursor-pointer bg-black/5 hover:bg-black/10 text-black"
                                   >
-                                    <Pencil className="w-3 h-3" /> Edit
-                                  </button>
-                                  <button
-                                    onClick={() => setAdjustProduct(p)}
-                                    className="text-[10px] font-bold text-[#000000]/80 hover:text-black hover:bg-black/5 border border-black/15 px-2.5 py-1.5 rounded uppercase tracking-wider transition-colors cursor-pointer inline-flex items-center gap-1"
-                                  >
-                                    <SlidersHorizontal className="w-3 h-3" /> Stock
+                                    <Pencil className="w-4 h-4" />
                                   </button>
                                   <button
                                     onClick={() => {
@@ -9359,143 +9519,102 @@ export default function POSBilling() {
                                         deleteFromCatalog(p.id);
                                       }
                                     }}
-                                    className="text-[10px] font-bold text-[#DC2626] hover:text-white hover:bg-[#DC2626] border border-[#DC2626]/30 px-2.5 py-1.5 rounded uppercase tracking-wider transition-colors cursor-pointer inline-flex items-center gap-1"
+                                    title="Delete product"
+                                    className="flex items-center justify-center w-8 h-8 rounded-lg transition-colors cursor-pointer bg-[#FEE2E2] hover:bg-[#FECACA] text-[#DC2626]"
                                   >
-                                    <Trash2 className="w-3 h-3" /> Delete
+                                    <Trash2 className="w-4 h-4" />
                                   </button>
                                 </div>
                               </td>
                             </tr>
-                            {isExpanded && (
-                              <tr className="bg-[#FAFAFA] border-b border-black/5">
-                                <td colSpan={4} className="p-4">
-                                  <div className="bg-white border border-black/10 rounded-xl p-4 shadow-sm">
-                                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 mb-3 border-b border-black/5">
-                                      <div className="flex items-center gap-2">
-                                        <span className="w-2 h-2 rounded-full bg-brand" />
-                                        <h4 className="text-xs font-black text-black uppercase tracking-wider">
-                                          Product Detail — {p.name}
-                                        </h4>
-                                      </div>
-                                      <div className="flex items-center gap-2">
-                                        <button
-                                          onClick={() => openEditCatalog(p)}
-                                          className="text-[10px] font-bold text-white bg-brand hover:bg-[#27272A] px-3 py-1.5 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1 shadow-xs"
-                                        >
-                                          <Pencil className="w-3 h-3" /> Edit
-                                        </button>
-                                        <button
-                                          onClick={() => setAdjustProduct(p)}
-                                          className="text-[10px] font-bold text-black bg-white border border-black/15 hover:bg-black/5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1"
-                                        >
-                                          <SlidersHorizontal className="w-3 h-3" /> Adjust Stock
-                                        </button>
-                                        <button
-                                          onClick={() => setExpandedProductId(null)}
-                                          className="text-[10px] font-bold text-black/70 hover:text-black bg-black/5 hover:bg-black/10 px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer"
-                                        >
-                                          Close
-                                        </button>
-                                      </div>
-                                    </div>
-                                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
-                                      <div>
-                                        <div className="text-[9px] font-bold text-black/40 uppercase tracking-wider mb-0.5">
-                                          Selling Price
-                                        </div>
-                                        <div className="font-black text-black">
-                                          ₹
-                                          {(p.price ?? 0).toLocaleString(undefined, {
-                                            minimumFractionDigits: 2,
-                                          })}
+                              );
+                            })()}
+                            {isExpanded && p.variants && p.variants.length > 0 &&
+                              p.variants.map((v, vi) => {
+                                const vPrice = Number(v.price ?? p.price ?? 0);
+                                const vCost = Number(v.cost ?? p.purchasePrice ?? 0);
+                                const vLimit = Number(v.lowStockAlert) > 0 ? Number(v.lowStockAlert) : stockLimitOf(p);
+                                const vLow = vLimit > 0 && v.stock > 0 && v.stock <= vLimit;
+                                const vStatus =
+                                  v.stock <= 0
+                                    ? { label: "Out of Stock", cls: "bg-[#FEE2E2] text-[#B91C1C] border-[#DC2626]/30" }
+                                    : vLow
+                                      ? { label: "Low Stock", cls: "bg-[#FEF3C7] text-[#92400E] border-[#F59E0B]/40" }
+                                      : { label: "In Stock", cls: "bg-[#DCFCE7] text-[#166534] border-[#16A34A]/40" };
+                                const dot = v.stock <= 0 ? "bg-[#DC2626]" : vLow ? "bg-[#F59E0B]" : "bg-[#16A34A]";
+                                const last = vi === p.variants!.length - 1;
+                                return (
+                                  <tr key={v.id} className="bg-brand-tint">
+                                    <td className={`px-4 py-2.5 ${last ? "pb-3.5" : ""}`}>
+                                      <div className="flex items-center gap-2.5 pl-3 border-l-2 border-[#C9A063]/60">
+                                        <div className="min-w-0">
+                                          <p className="truncate text-xs font-black text-black">{v.name}</p>
+                                          {v.barcode ? (
+                                            <p className="truncate font-mono text-[10px] font-bold text-black/45">{v.barcode}</p>
+                                          ) : (
+                                            <span className="mt-0.5 inline-flex items-center gap-1 rounded-md border border-[#F59E0B]/40 bg-[#FEF3C7] px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#92400E]">
+                                              <ScanBarcode className="w-3 h-3" /> Barcode not generated
+                                            </span>
+                                          )}
                                         </div>
                                       </div>
-                                      <div>
-                                        <div className="text-[9px] font-bold text-black/40 uppercase tracking-wider mb-0.5">
-                                          Category
-                                        </div>
-                                        <div className="font-bold text-black">
-                                          {p.category || "General"}
-                                        </div>
+                                    </td>
+                                    <td className="px-4 py-2.5">
+                                      <span className="text-[9px] font-black uppercase tracking-wider text-black/35">Variant</span>
+                                    </td>
+                                    <td className="px-4 py-2.5 text-right">
+                                      <div className="flex flex-col items-end">
+                                        <span className={`inline-flex items-center gap-1.5 text-sm font-black ${v.stock <= 0 ? "text-[#DC2626]" : vLow ? "text-[#B45309]" : "text-black"}`}>
+                                          <span className={`h-2 w-2 rounded-full ${dot}`} />
+                                          {v.stock}
+                                        </span>
+                                        {vLimit > 0 && <span className="text-[9px] font-semibold text-black/40">Alert at {vLimit}</span>}
                                       </div>
-                                      {[
-                                        ["Cost Price", p.purchasePrice ? `₹${p.purchasePrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : ""],
-                                        ["Stock", `${p.stockQuantity ?? 0} units`],
-                                        ["Low Stock Alert", p.lowStockAlert ? String(p.lowStockAlert) : ""],
-                                        ["Tamil Name", p.nameTa || ""],
-                                        ["Barcode", p.barcode || ""],
-                                        ["Billing Panel", p.showInBilling === false ? "Hidden" : "Visible"],
-                                      ]
-                                        .filter(([, v]) => v)
-                                        .map(([label, value]) => (
-                                          <div key={label}>
-                                            <div className="text-[9px] font-bold text-black/40 uppercase tracking-wider mb-0.5">
-                                              {label}
-                                            </div>
-                                            <div className="font-bold text-black break-words">{value}</div>
-                                          </div>
-                                        ))}
-                                      {p.variants && p.variants.length > 0 && (
-                                        <div className="col-span-2 sm:col-span-3">
-                                          <div className="text-[9px] font-bold text-black/40 uppercase tracking-wider mb-1.5">
-                                            Variants
-                                          </div>
-                                          <div className="border border-black/10 rounded-lg overflow-hidden">
-                                            <table className="w-full text-xs">
-                                              <thead className="bg-[#FAFAFA]">
-                                                <tr className="text-[9px] font-bold text-black/50 uppercase tracking-wider">
-                                                  <th className="text-left px-3 py-1.5">Variant</th>
-                                                  <th className="text-right px-3 py-1.5">Price</th>
-                                                  <th className="text-right px-3 py-1.5">Cost</th>
-                                                  <th className="text-right px-3 py-1.5">Stock</th>
-                                                  <th className="text-right px-3 py-1.5">Barcode</th>
-                                                </tr>
-                                              </thead>
-                                              <tbody className="divide-y divide-black/5">
-                                                {p.variants.map((v) => (
-                                                  <tr key={v.id}>
-                                                    <td className="px-3 py-1.5 font-bold">{v.name}</td>
-                                                    <td className="px-3 py-1.5 text-right font-semibold">
-                                                      ₹{(v.price ?? p.price ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                                    </td>
-                                                    <td className="px-3 py-1.5 text-right font-semibold text-black/60">
-                                                      ₹{(v.cost ?? p.purchasePrice ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                                    </td>
-                                                    <td className={`px-3 py-1.5 text-right font-black ${v.stock === 0 ? "text-[#DC2626]" : ""}`}>
-                                                      {v.stock}
-                                                    </td>
-                                                    <td className="px-3 py-1.5 text-right font-semibold text-black/60">
-                                                      {v.barcode || "—"}
-                                                    </td>
-                                                  </tr>
-                                                ))}
-                                              </tbody>
-                                            </table>
-                                          </div>
-                                        </div>
-                                      )}
-                                      {p.desc && (
-                                        <div className="col-span-2 sm:col-span-3">
-                                          <div className="text-[9px] font-bold text-black/40 uppercase tracking-wider mb-0.5">
-                                            Description
-                                          </div>
-                                          <div className="font-semibold text-black/70">
-                                            {p.desc}
-                                          </div>
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                </td>
-                              </tr>
-                            )}
+                                    </td>
+                                    <td className="px-4 py-2.5 text-right">
+                                      <p className="text-xs font-black text-brand">₹{vPrice.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</p>
+                                      <p className="text-[10px] font-bold text-black/45">Cost ₹{vCost.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</p>
+                                    </td>
+                                    <td className="px-4 py-2.5 text-right text-xs font-black text-black">
+                                      ₹{(Math.max(0, v.stock) * vPrice).toLocaleString("en-IN", { maximumFractionDigits: 0 })}
+                                    </td>
+                                    <td className="px-4 py-2.5">
+                                      <span className={`rounded-lg border px-2 py-0.5 text-[9px] font-black uppercase tracking-wider ${vStatus.cls}`}>{vStatus.label}</span>
+                                    </td>
+                                    <td className="px-4 py-2.5 text-right">
+                                      <div className="flex justify-end items-center gap-1.5">
+                                      <button
+                                        onClick={() => {
+                                          setAdjustVariantId(v.id);
+                                          setAdjustProduct(p);
+                                        }}
+                                        title={`Adjust stock for ${v.name}`}
+                                        className="flex items-center justify-center w-8 h-8 rounded-lg transition-colors cursor-pointer bg-brand/15 hover:bg-brand/30 text-brand-dark"
+                                      >
+                                        <SlidersHorizontal className="w-4 h-4" />
+                                      </button>
+                                      <button
+                                        onClick={() => {
+                                          setBarcodeForProductId(`${p.id}::${v.id}`);
+                                          setShowBarcodeModal(true);
+                                        }}
+                                        title={v.barcode ? `Print labels for the ${v.stock} in stock` : "Create a barcode and print labels"}
+                                        className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-black/5 hover:bg-black/10 px-2.5 text-[10px] font-black uppercase tracking-wider text-black transition-colors cursor-pointer"
+                                      >
+                                        <ScanBarcode className="w-3.5 h-3.5" /> {v.barcode ? "Print" : "Create"}
+                                      </button>
+                                      </div>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
                           </React.Fragment>
                         );
                       })}
                       {filteredInventory.length === 0 && (
                         <tr>
                           <td
-                            colSpan={3}
+                            colSpan={7}
                             className="p-8 text-center text-xs font-semibold text-[#000000]/60"
                           >
                             No products match &quot;{inventorySearch}&quot;.
@@ -9520,15 +9639,16 @@ export default function POSBilling() {
                   <h3 className="text-xl font-bold text-[#000000]">
                     Order Details
                   </h3>
-                  <p className="text-sm text-[#000000] font-medium mt-1">
+                  <p className="text-sm font-mono font-black tracking-wider text-brand-dark mt-1">
                     {selectedOrder.invoiceNo || selectedOrder.invoice_no || selectedOrder.id}
                   </p>
                 </div>
                 <button
                   onClick={() => setSelectedOrder(null)}
-                  className="p-2 hover:bg-black/10 rounded-full transition-colors group cursor-pointer"
+                  className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border border-black/10 bg-white text-black hover:bg-brand hover:border-brand hover:text-white transition-colors cursor-pointer"
+                  aria-label="Close"
                 >
-                  <X className="w-5 h-5 text-[#000000] group-hover:text-tertiary transition-colors" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
 
@@ -9572,7 +9692,7 @@ export default function POSBilling() {
                       Bill Type
                     </div>
                     <span
-                      className={`inline-block text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded ${selectedOrder.isGst ? "bg-brand/10 text-brand" : "bg-black/5 text-[#111827]"}`}
+                      className={`inline-block text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded ${selectedOrder.isGst ? "bg-brand/10 text-[#111111]" : "bg-black/5 text-[#111827]"}`}
                     >
                       {selectedOrder.isGst ? "GST Invoice" : "Non-GST Bill"}
                     </span>
@@ -9634,9 +9754,9 @@ export default function POSBilling() {
                       <>
                         {line("Subtotal", money(bt.subtotal))}
                         {bt.manualDiscount > 0 &&
-                          line(`Manual Discount${bt.discountType === "PERCENT" && bt.discountValue > 0 ? ` (${bt.discountValue}%)` : ""}`, `-${money(bt.manualDiscount)}`, "text-brand")}
+                          line(`Manual Discount${bt.discountType === "PERCENT" && bt.discountValue > 0 ? ` (${bt.discountValue}%)` : ""}`, `-${money(bt.manualDiscount)}`, "text-[#111111]")}
                         {bt.couponDiscount > 0 &&
-                          line(`Coupon${(selectedOrder as any).coupon_code ? ` (${(selectedOrder as any).coupon_code})` : ""}`, `-${money(bt.couponDiscount)}`, "text-brand")}
+                          line(`Coupon${(selectedOrder as any).coupon_code ? ` (${(selectedOrder as any).coupon_code})` : ""}`, `-${money(bt.couponDiscount)}`, "text-[#111111]")}
                         {bt.gstAmount > 0 ? (
                           <>
                             {line(excl ? "Taxable Amount (before GST)" : "Taxable Amount", money(bt.taxableAmount))}
@@ -9652,7 +9772,7 @@ export default function POSBilling() {
                           <span className="text-[#000000] font-black uppercase tracking-tight">
                             Total{bt.gstAmount > 0 ? (excl ? " (GST added)" : " (incl. GST)") : ""}
                           </span>
-                          <span className="text-brand font-black">{money(bt.grandTotal)}</span>
+                          <span className="text-[#111111] font-black">{money(bt.grandTotal)}</span>
                         </div>
                       </>
                     );
@@ -9703,17 +9823,30 @@ export default function POSBilling() {
         />
 
         {/* Print Settings Modal */}
-                {/* ATTENDANCE TAB */}
+        {/* STORE SETTINGS TAB */}
+        {/* ATTENDANCE TAB (Bhuvana) */}
         {activeTab === "attendance" && (
           <div className="max-w-7xl mx-auto w-full pb-8">
             <Attendance role={role || "staff"} />
           </div>
         )}
 
-        {/* WORK ALLOCATION TAB */}
+        {/* WORK ALLOCATION TAB (Bhuvana) */}
         {activeTab === "work_allocation" && (
           <div className="max-w-7xl mx-auto w-full pb-8">
             <WorkAllocation role={role || "admin"} />
+          </div>
+        )}
+
+        {role === "admin" && activeTab === "store_settings" && (
+          <div className="max-w-7xl mx-auto w-full">
+            <StoreSettings
+              productsCount={catalog.length}
+              categoriesList={categories.map((c: any) => {
+                const n = c.name_en || c.name;
+                return { name: n, count: catalog.filter((p: any) => p.category === n).length };
+              })}
+            />
           </div>
         )}
 
@@ -9728,16 +9861,39 @@ export default function POSBilling() {
         {showBarcodeModal && (
           <CreateBarcodeModal
             isOpen={showBarcodeModal}
-            onClose={() => setShowBarcodeModal(false)}
-            products={catalog.map((p) => ({
-              id: String(p.id),
-              name: p.name,
-              price: Number(p.price) || 0,
-              cost_price: p.purchasePrice,
-              barcode: p.barcode,
-              stock_quantity: p.stockQuantity,
-              category: p.category,
-            }))}
+            onClose={() => {
+              setShowBarcodeModal(false);
+              setBarcodeForProductId(null);
+            }}
+            preselectedProductId={barcodeForProductId ?? undefined}
+            reprintStock={Boolean(barcodeForProductId)}
+            products={catalog.flatMap((p) =>
+              p.variants && p.variants.length > 0
+                ? p.variants.map((v) => ({
+                    id: `${p.id}::${v.id}`,
+                    name: `${p.name} (${v.name})`,
+                    price: Number(v.price ?? p.price) || 0,
+                    cost_price: v.cost ?? p.purchasePrice,
+                    barcode: v.barcode || undefined,
+                    stock_quantity: v.stock,
+                    category: p.category,
+                    productId: String(p.id),
+                    productName: p.name,
+                    variantId: v.id,
+                    variantName: v.name,
+                  }))
+                : [
+                    {
+                      id: String(p.id),
+                      name: p.name,
+                      price: Number(p.price) || 0,
+                      cost_price: p.purchasePrice,
+                      barcode: p.barcode,
+                      stock_quantity: p.stockQuantity,
+                      category: p.category,
+                    },
+                  ],
+            )}
             onSuccess={() => void fetchData()}
           />
         )}
@@ -9751,13 +9907,6 @@ export default function POSBilling() {
             setExternalScannedCode(code);
           }}
         />
-
-        {/* SETTINGS TAB: shop profile, logo, colour theme, contact, address, Instagram, UPI */}
-        {role === "admin" && activeTab === "store_settings" && (
-          <div className="max-w-7xl mx-auto w-full pb-8">
-            <StoreSettings />
-          </div>
-        )}
 
         {/* BIRTHDAYS TAB */}
         {role === "admin" && activeTab === "birthdays" && (
@@ -9782,8 +9931,13 @@ export default function POSBilling() {
                   o.invoice_no === clean ||
                   (o.id && o.id.includes(clean))
                 );
-                setActiveInvoiceData(found || null);
-                setActiveInvoiceId(invId);
+                // Same Order Details popup as the eye button in Order History.
+                if (found) {
+                  setSelectedOrder(found);
+                } else {
+                  setActiveInvoiceData(null);
+                  setActiveInvoiceId(invId);
+                }
               }}
               onPrintInvoice={(invId) => setPrintModalData({ id: invId, type: "invoice" })}
               onDeleteOrder={(orderId) => void handleDeleteOrder(orderId)}
@@ -9803,24 +9957,26 @@ export default function POSBilling() {
 
         {adjustProduct && (
         <StockAdjustmentModal
-          key={adjustProduct.id}
+          key={`${adjustProduct.id}::${adjustVariantId ?? ""}`}
           isOpen={!!adjustProduct}
           product={adjustProduct}
-          onClose={() => setAdjustProduct(null)}
+          initialVariantId={adjustVariantId}
+          onClose={() => {
+            setAdjustProduct(null);
+            setAdjustVariantId(null);
+          }}
           onSuccess={() => void fetchData()}
         />
         )}
+        {showStockAlertSettings && <StockAlertSettingsModal onClose={() => setShowStockAlertSettings(false)} />}
+        {/* The low-stock alarm (pop-up and sound) only runs on the Inventory page. */}
         <LowStockAlarmModal
-          items={lowStockItems}
-          onAcknowledge={() => setAckLowStockIds(allLowStock.map((p) => p.id))}
-          soundOn={BRAND_ALARM_SOUND}
-        />
-        <OverdueTaskAlarmModal
-          items={[]}
-          onAcknowledge={() => {}}
+          items={activeTab === "inventory" ? lowStockItems : []}
+          sound={shopPrefs.alarmSound}
+          onAcknowledge={() => setAlarmDismissed(true)}
         />
 
-        <AppFooter className="pt-10" />
+        <AppFooter className="!pt-4" />
       </main>
     </div>
   );

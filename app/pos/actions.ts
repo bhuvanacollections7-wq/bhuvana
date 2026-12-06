@@ -1,6 +1,7 @@
 "use server";
 
 import { dbStore } from "@/lib/dbStore";
+import type { ShopPrefs } from "@/lib/shopPrefs";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { validateCoupon } from "@/lib/services/couponService";
 import { Product, ProductVariant, OrderWithRelations, CartItem, Expense, PaymentMode, Category, AdvanceOrderWithRelations, AdvanceOrderStatus } from "@/lib/types";
@@ -11,61 +12,87 @@ function serialize<T>(data: T): T {
   return JSON.parse(JSON.stringify(data));
 }
 
-export async function verifyPasscode(enteredPasscode: string): Promise<{ success: boolean; role?: 'staff' | 'admin' }> {
-  const normalizedEntered = enteredPasscode.replace(/\s/g, "");
-  if (!normalizedEntered) return { success: false };
+const MISSING_COLUMNS_HINT =
+  "The database is missing the new settings columns. Run the \"J. SETTINGS\" part of supabase_NEW_PROJECT_SETUP.sql in the Supabase SQL Editor.";
 
-  // Passcodes set in Store Settings live hashed in the database (never readable by the app).
-  // The built-in/env passcodes below are only used before that database setup has been run;
-  // once it has, a changed passcode can never be bypassed with the old default.
+/**
+ * Passcodes live as bcrypt hashes in public.app_passcodes (row-level security on, no policies),
+ * checked only inside the database by verify_passcode / set_passcode, so the app's public key
+ * can never read them. The env/built-in passcodes apply only before that setup has been run.
+ */
+async function roleForPasscode(entered: string): Promise<"staff" | "admin" | null> {
+  const normalized = (entered || "").replace(/\s/g, "");
+  if (!normalized) return null;
   if (isSupabaseConfigured) {
     try {
-      const { data, error } = await supabase.rpc('verify_passcode', { p_passcode: normalizedEntered });
-      if (!error) {
-        return data === 'admin' || data === 'staff' ? { success: true, role: data } : { success: false };
-      }
-      const notSetUp = error.code === 'PGRST202' || /verify_passcode/.test(error.message || '');
-      if (!notSetUp) return { success: false };
+      const { data, error } = await supabase.rpc("verify_passcode", { p_passcode: normalized });
+      if (!error) return data === "admin" || data === "staff" ? data : null;
+      const notSetUp = error.code === "PGRST202" || /verify_passcode/.test(error.message || "");
+      if (!notSetUp) return null;
     } catch {
-      return { success: false };
+      return null;
     }
   }
-
-  const adminPasscode = process.env.ADMIN_PASSCODE || process.env.ADMIN_PASSWORD || "admin123";
-  const staffPasscode =
-    process.env.STAFF_PASSCODE || process.env.STAFF_PASSWORD || process.env.NEXT_PUBLIC_STAFF_PASSCODE || "staff123";
-
-  if (normalizedEntered === adminPasscode) {
-    return { success: true, role: 'admin' };
-  }
-  if (normalizedEntered === staffPasscode) {
-    return { success: true, role: 'staff' };
-  }
-
-  return { success: false };
+  const adminEnv = process.env.ADMIN_PASSCODE || process.env.ADMIN_PASSWORD || "admin123";
+  const staffEnv = process.env.STAFF_PASSCODE || process.env.STAFF_PASSWORD || process.env.NEXT_PUBLIC_STAFF_PASSCODE || "staff123";
+  if (normalized === adminEnv) return "admin";
+  if (normalized === staffEnv) return "staff";
+  return null;
 }
 
-/** Changes the admin or staff passcode; the current admin passcode must be given. */
-export async function changePasscode(currentAdmin: string, role: 'admin' | 'staff', newPasscode: string) {
-  const next = (newPasscode || '').trim();
-  if (next.length < 4 || /\s/.test(newPasscode)) return { success: false, error: 'Use at least 4 characters with no spaces.' };
-  if (!isSupabaseConfigured) return { success: false, error: 'Database not connected' };
-  try {
-    const { data, error } = await supabase.rpc('set_passcode', {
-      p_admin_passcode: (currentAdmin || '').replace(/\s/g, ''),
-      p_role: role,
-      p_new: next,
-    });
-    if (error) {
-      if (/set_passcode/.test(error.message)) {
-        return { success: false, error: 'Passcode change needs a database update: run supabase_settings_billing_migration.sql.' };
-      }
-      throw error;
-    }
-    return data === true ? { success: true } : { success: false, error: 'The current admin passcode is not correct.' };
-  } catch (err: any) {
-    return { success: false, error: err?.message || 'Could not change the passcode' };
+export async function verifyPasscode(enteredPasscode: string): Promise<{ success: boolean; role?: 'staff' | 'admin' }> {
+  const role = await roleForPasscode(enteredPasscode);
+  return role ? { success: true, role } : { success: false };
+}
+
+/** Changes the admin or staff passcode. The current ADMIN passcode must be supplied. */
+export async function changePasscode(
+  target: "staff" | "admin",
+  currentAdminPasscode: string,
+  newPasscode: string,
+): Promise<{ success: boolean; error?: string }> {
+  const next = (newPasscode || "").trim();
+  if (next.length < 4 || /\s/.test(newPasscode || "")) {
+    return { success: false, error: "The new passcode needs at least 4 characters and no spaces." };
   }
+  if (!isSupabaseConfigured) return { success: false, error: "Database not connected" };
+  // Admin and staff must never share one passcode.
+  const other = await roleForPasscode(next);
+  if (other && other !== target) {
+    return { success: false, error: `That passcode is already used for ${other}. Choose a different one.` };
+  }
+  const { data, error } = await supabase.rpc("set_passcode", {
+    p_admin_passcode: (currentAdminPasscode || "").replace(/\s/g, ""),
+    p_role: target,
+    p_new: next,
+  });
+  if (error) {
+    return {
+      success: false,
+      error: /set_passcode/.test(error.message) ? "Passcode change needs a database update: run supabase_settings_billing_migration.sql." : error.message,
+    };
+  }
+  return data === true ? { success: true } : { success: false, error: "The current admin passcode is incorrect." };
+}
+
+/** Saves the billing defaults and stock-alert switches (shared by every device). */
+export async function saveShopPrefs(prefs: ShopPrefs): Promise<{ success: boolean; error?: string }> {
+  if (!isSupabaseConfigured) return { success: false, error: "Database not connected" };
+  const { error } = await supabase
+    .from("store_settings")
+    .update({
+      gst_default: prefs.gstDefault,
+      tax_mode: prefs.taxMode,
+      gst_rate: prefs.gstRate,
+      low_stock_alarm: prefs.lowStockAlarm,
+      alarm_sound: prefs.alarmSound,
+      low_stock_default: prefs.defaultStockLimit,
+    })
+    .eq("id", 1);
+  if (error) {
+    return { success: false, error: /column|schema cache/i.test(error.message) ? MISSING_COLUMNS_HINT : error.message };
+  }
+  return { success: true };
 }
 
 // Categories
@@ -339,19 +366,21 @@ export async function setAdvanceOrderStatus(id: string, status: AdvanceOrderStat
   return await dbStore.updateAdvanceOrderStatus(id, status);
 }
 
-/** Changes an advance order's expected delivery date (YYYY-MM-DD). */
-export async function updateAdvanceDeliveryDate(id: string, date: string): Promise<{ success: boolean; error?: string }> {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return { success: false, error: 'Pick a valid date' };
-  if (!isSupabaseConfigured) return { success: false, error: 'Database not connected' };
+/** Changes the expected delivery date (YYYY-MM-DD) of an advance order. */
+export async function setAdvanceDeliveryDate(id: string, date: string): Promise<{ success: boolean; error?: string }> {
+  if (!isSupabaseConfigured) return { success: false, error: "Database not connected" };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { success: false, error: "Pick a valid date" };
+  const isUuidLike = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+  const q = supabase.from("advance_orders").update({ expected_delivery_date: date });
+  const { error } = await (isUuidLike ? q.or(`id.eq.${id},deposit_id.eq.${id}`) : q.eq("deposit_id", id));
+  if (error) return { success: false, error: error.message };
+  // Keep the mirrored row in orders in step (best effort; older databases may not have the column).
   try {
-    const isUuidLike = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-    const q = supabase.from('advance_orders').update({ expected_delivery_date: date, updated_at: new Date().toISOString() });
-    const { error } = await (isUuidLike ? q.or(`id.eq.${id},deposit_id.eq.${id}`) : q.eq('deposit_id', id));
-    if (error) throw error;
-    return { success: true };
-  } catch (err: any) {
-    return { success: false, error: err?.message || 'Could not change the delivery date' };
+    await supabase.from("orders").update({ delivery_date: date }).eq("invoice_no", id);
+  } catch {
+    // ignore
   }
+  return { success: true };
 }
 
 export async function cancelAdvanceOrder(id: string): Promise<void> {
@@ -515,6 +544,10 @@ export async function fetchStoreSettings() {
   if (!isSupabaseConfigured) return null;
   try {
     const { data } = await supabase.from('store_settings').select('*').limit(1).single();
+    if (data) {
+      delete (data as any).admin_passcode_hash;
+      delete (data as any).staff_passcode_hash;
+    }
     return serialize(data);
   } catch {
     return null;
@@ -536,12 +569,6 @@ export async function saveStoreSettings(settings: {
   upiPayeeName?: string;
   gpayNumber?: string;
   upiMessage?: string;
-  upiQrMinutes?: number;
-  billType?: 'gst' | 'non_gst';
-  taxMode?: 'inclusive' | 'exclusive';
-  gstRate?: number;
-  lowStockAlarm?: boolean;
-  alarmSound?: boolean;
 }) {
   if (!isSupabaseConfigured) return { success: false, error: 'Database not connected' };
   try {
@@ -555,17 +582,11 @@ export async function saveStoreSettings(settings: {
       address: settings.address,
       instagram_id: settings.instagramId,
       logo_url: settings.logoUrl || '/logo.png',
-      card_color: settings.cardColor || '#A4164E',
+      card_color: settings.cardColor || '#0B0B0B',
       upi_id: (settings.upiId || '').trim(),
       upi_payee_name: (settings.upiPayeeName || '').trim(),
       gpay_number: (settings.gpayNumber || '').trim(),
       upi_message: settings.upiMessage || null,
-      upi_qr_minutes: Math.min(60, Math.max(1, Math.round(Number(settings.upiQrMinutes) || 2))),
-      bill_type: settings.billType === 'non_gst' ? 'non_gst' : 'gst',
-      tax_mode: settings.taxMode === 'exclusive' ? 'exclusive' : 'inclusive',
-      gst_rate: Math.min(28, Math.max(0, Number(settings.gstRate) || 0)),
-      low_stock_alarm: settings.lowStockAlarm !== false,
-      alarm_sound: settings.alarmSound !== false,
       updated_at: new Date().toISOString(),
     };
 
@@ -576,3 +597,4 @@ export async function saveStoreSettings(settings: {
     return { success: false, error: err?.message || 'Failed to save settings' };
   }
 }
+

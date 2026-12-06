@@ -146,3 +146,20 @@ x=function(c){return'#'+c.map(function(n){return Math.round(Math.max(0,Math.min(
 c=p(h),W=[255,255,255],K=[0,0,0],C=[255,248,240],r=document.documentElement.style;
 r.setProperty('--brand',h);r.setProperty('--brand-dark',x(m(c,K,.2)));r.setProperty('--brand-deep',x(m(c,K,.45)));
 r.setProperty('--brand-tint',x(m(m(c,W,.94),C,.5)));r.setProperty('--brand-soft',x(m(m(c,W,.88),C,.4)));}catch(e){}})();`
+
+// ── Helpers used by the shared Store Settings colour picker ─────────────────
+/** Colour choices shown in Store Settings (name + hex). */
+export const CARD_COLOR_OPTIONS: { name: string; hex: string }[] = THEME_PRESETS
+
+/** Hex values only, for older callers. */
+export const CARD_COLOR_PRESETS: string[] = THEME_PRESETS.map((t) => t.hex)
+
+/** Lighten (amount > 0, towards white) or darken (amount < 0, towards black) a colour. */
+export const shadeHex = (hex: string, amount: number): string => {
+  const { r, g, b } = toRgb(hex)
+  const adj = (c: number) => Math.round(amount >= 0 ? c + (255 - c) * amount : c * (1 + amount))
+  return toHex({ r: adj(r), g: adj(g), b: adj(b) })
+}
+
+/** The current theme's soft tint, as a hex value. */
+export const resolveCardSoftHex = (): string => currentPalette().soft

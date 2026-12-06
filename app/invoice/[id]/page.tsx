@@ -39,7 +39,7 @@ export default async function InvoicePage({
         </p>
         <Link
           href="/pos"
-          className="inline-flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-800 rounded-md text-white font-medium text-xs transition-colors"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-brand hover:bg-brand-dark rounded-md text-white font-medium text-xs transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Back to Dashboard
         </Link>

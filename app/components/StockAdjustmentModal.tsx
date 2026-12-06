@@ -29,6 +29,8 @@ interface StockAdjustmentModalProps {
     price?: number;
     variants?: ProductVariant[];
   } | null;
+  /** Opened from a size / colour row: start with that variant selected. */
+  initialVariantId?: string | null;
 }
 
 type AdjustType = 'RESTOCK' | 'RETURN' | 'DAMAGE' | 'CORRECTION';
@@ -43,7 +45,7 @@ const TYPES: {
   verb: string;
   placeholder: string;
 }[] = [
-  { type: 'RESTOCK', label: 'Restock', hint: '+ Add', hintClass: 'text-emerald-600', icon: Plus, iconClass: 'text-brand', verb: 'Quantity to add', placeholder: 'e.g. Received new stock shipment' },
+  { type: 'RESTOCK', label: 'Restock', hint: '+ Add', hintClass: 'text-emerald-600', icon: Plus, iconClass: 'text-[#111111]', verb: 'Quantity to add', placeholder: 'e.g. Received new stock shipment' },
   { type: 'RETURN', label: 'Return', hint: '+ Add', hintClass: 'text-emerald-600', icon: Undo2, iconClass: 'text-blue-600', verb: 'Quantity returned', placeholder: 'e.g. Customer returned unused item' },
   { type: 'DAMAGE', label: 'Loss / Dmg', hint: '− Deduct', hintClass: 'text-[#DC2626]', icon: Minus, iconClass: 'text-[#DC2626]', verb: 'Quantity to deduct', placeholder: 'e.g. Damaged while stitching' },
   { type: 'CORRECTION', label: 'Reconcile', hint: 'Exact Set', hintClass: 'text-amber-600', icon: Target, iconClass: 'text-amber-600', verb: 'Exact stock count', placeholder: 'e.g. Monthly shelf count' },
@@ -56,12 +58,17 @@ export default function StockAdjustmentModal({
   onClose,
   onSuccess,
   product,
+  initialVariantId,
 }: StockAdjustmentModalProps) {
   const [adjustmentType, setAdjustmentType] = useState<AdjustType>('RESTOCK');
   const [qty, setQty] = useState<number | ''>('');
   const [reason, setReason] = useState('');
   // The parent mounts this modal fresh for each product, so state starts clean.
-  const [variantId, setVariantId] = useState<string>(() => product?.variants?.[0]?.id ?? '');
+  const [variantId, setVariantId] = useState<string>(() =>
+    initialVariantId && product?.variants?.some((v) => v.id === initialVariantId)
+      ? initialVariantId
+      : product?.variants?.[0]?.id ?? ''
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -131,21 +138,21 @@ export default function StockAdjustmentModal({
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.3)] w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 bg-brand text-white">
+        <div className="relative flex items-center justify-between overflow-hidden px-5 py-4 bg-gradient-to-br from-brand-soft via-white to-brand-soft text-black border-b border-[#C9A063]/30">
           <div className="flex items-center gap-3">
-            <span className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
+            <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-soft via-brand to-brand text-black shadow-lg shadow-[#C9A063]/20 flex items-center justify-center">
               <SlidersHorizontal size={17} />
             </span>
             <div>
-              <h3 className="text-base font-black tracking-tight">Adjust Inventory Stock</h3>
-              <p className="text-[11px] font-semibold text-white/80">
+              <h3 className="text-lg font-black tracking-tight text-black">Adjust Inventory Stock</h3>
+              <p className="text-[11px] font-semibold text-black/60">
                 Restock, return, deduct loss, or reconcile count
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center rounded-full bg-white/15 hover:bg-white/25 transition-colors cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center rounded-xl border border-black/10 bg-white text-black hover:bg-brand hover:text-white transition-colors cursor-pointer"
             aria-label="Close"
           >
             <X size={16} />
@@ -154,18 +161,18 @@ export default function StockAdjustmentModal({
 
         <div className="p-5 space-y-4 overflow-y-auto">
           {/* Target item */}
-          <div className="p-3.5 bg-brand/5 border border-brand/20 rounded-xl flex items-start justify-between gap-3">
+          <div className="p-4 bg-gradient-to-r from-brand/15 via-brand/5 to-white border border-[#C9A063]/40 rounded-xl flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[9px] font-black text-brand uppercase tracking-widest flex items-center gap-1">
+              <p className="text-[9px] font-black text-brand uppercase tracking-wider flex items-center gap-1">
                 <Package size={11} /> Target Item
               </p>
               <p className="text-sm font-black text-black mt-1 truncate">{product.name}</p>
             </div>
             <div className="text-right shrink-0">
-              <p className="text-[9px] font-black text-gray-500 uppercase tracking-widest">
+              <p className="text-[9px] font-black text-brand uppercase tracking-wider">
                 {variant ? `${variant.name} stock` : 'Current Stock'}
               </p>
-              <p className="text-lg font-black text-black mt-0.5">
+              <p className="text-2xl font-black text-black mt-0.5">
                 {currentStock} <span className="text-[10px] font-semibold text-gray-500">units</span>
               </p>
             </div>
@@ -173,7 +180,7 @@ export default function StockAdjustmentModal({
 
           {variants.length > 0 && (
             <div>
-              <label className="block text-[10px] font-bold text-gray-600 uppercase tracking-widest mb-1.5">
+              <label className="block text-[9px] font-black text-black uppercase tracking-wider mb-1.5">
                 Variant <span className="text-brand">*</span>
               </label>
               <div className="flex flex-wrap gap-1.5">
@@ -197,7 +204,7 @@ export default function StockAdjustmentModal({
 
           {/* Adjustment type */}
           <div>
-            <label className="block text-[10px] font-bold text-gray-600 uppercase tracking-widest mb-1.5">
+            <label className="block text-[9px] font-black text-black uppercase tracking-wider mb-1.5">
               Select Adjustment Type <span className="text-brand">*</span>
             </label>
             <div className="grid grid-cols-4 gap-2">
@@ -213,12 +220,12 @@ export default function StockAdjustmentModal({
                     }}
                     className={`py-3 px-1 rounded-xl border flex flex-col items-center gap-1 transition-all cursor-pointer ${
                       on
-                        ? 'border-brand bg-brand/5 shadow-sm'
-                        : 'border-gray-200 bg-white hover:bg-gray-50'
+                        ? 'border-brand bg-brand shadow-md [&_*]:!text-white'
+                        : 'border-black/10 bg-white hover:border-black/30'
                     }`}
                   >
-                    <span className="w-7 h-7 rounded-full bg-white border border-gray-200 flex items-center justify-center">
-                      <t.icon size={14} className={t.iconClass} />
+                    <span className={`w-8 h-8 rounded-full flex items-center justify-center ${on ? 'bg-white/20 border border-white/40' : 'bg-white/90 border border-black/10'}`}>
+                      <t.icon size={14} className={on ? 'text-white' : t.iconClass} />
                     </span>
                     <span className="text-[11px] font-bold text-black">{t.label}</span>
                     <span className={`text-[9px] font-bold ${t.hintClass}`}>{t.hint}</span>
@@ -229,15 +236,15 @@ export default function StockAdjustmentModal({
           </div>
 
           {/* Quantity */}
-          <div className="p-3.5 bg-brand/5 border border-brand/20 rounded-xl">
-            <label className="block text-[10px] font-bold text-gray-600 uppercase tracking-widest mb-2">
+          <div className="p-3.5 bg-white border border-black/10 rounded-xl">
+            <label className="block text-[9px] font-black text-black uppercase tracking-wider mb-2">
               {active.verb} <span className="text-brand">*</span>
             </label>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => bump(-1)}
-                className="w-11 h-11 rounded-lg bg-white border border-gray-200 hover:bg-gray-50 flex items-center justify-center cursor-pointer"
+                className="w-11 h-11 rounded-xl bg-white border border-black/10 hover:bg-brand hover:text-white flex items-center justify-center cursor-pointer transition-colors"
                 aria-label="Decrease"
               >
                 <Minus size={16} />
@@ -246,7 +253,7 @@ export default function StockAdjustmentModal({
                 type="number"
                 min="0"
                 inputMode="numeric"
-                className="flex-1 min-w-0 h-11 bg-white border border-gray-200 focus:border-brand rounded-lg text-center text-lg font-black text-black outline-none"
+                className="flex-1 min-w-0 h-11 bg-white border border-black/10 focus:border-[#C9A063] focus:ring-2 focus:ring-[#C9A063]/15 rounded-xl text-center text-lg font-black text-black outline-none"
                 placeholder={isSet ? String(currentStock) : '0'}
                 value={qty}
                 onWheel={(e) => e.currentTarget.blur()}
@@ -259,7 +266,7 @@ export default function StockAdjustmentModal({
               <button
                 type="button"
                 onClick={() => bump(1)}
-                className="w-11 h-11 rounded-lg bg-white border border-gray-200 hover:bg-gray-50 flex items-center justify-center cursor-pointer"
+                className="w-11 h-11 rounded-xl bg-white border border-black/10 hover:bg-brand hover:text-white flex items-center justify-center cursor-pointer transition-colors"
                 aria-label="Increase"
               >
                 <Plus size={16} />
@@ -267,13 +274,13 @@ export default function StockAdjustmentModal({
             </div>
             {!isSet && (
               <div className="flex items-center gap-1.5 mt-2.5 flex-wrap">
-                <span className="text-[9px] font-bold text-gray-500 uppercase tracking-wider mr-1">Quick:</span>
+                <span className="text-[9px] font-black text-black uppercase tracking-wider mr-1">Quick:</span>
                 {QUICK.map((n) => (
                   <button
                     key={n}
                     type="button"
                     onClick={() => bump(n)}
-                    className="px-2.5 py-1 rounded-md bg-white border border-gray-200 hover:border-brand text-[10px] font-bold text-black cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-white border border-black/10 hover:bg-brand hover:border-brand hover:text-white text-[10px] font-black text-black cursor-pointer transition-colors"
                   >
                     +{n}
                   </button>
@@ -283,7 +290,7 @@ export default function StockAdjustmentModal({
           </div>
 
           {/* Summary */}
-          <div className="px-3.5 py-2.5 bg-brand/5 border border-brand/20 rounded-xl flex items-center justify-between text-xs">
+          <div className="px-3.5 py-2.5 bg-white border border-black/10 rounded-xl flex items-center justify-between text-xs">
             <span className="font-semibold text-gray-700">
               Current: <strong className="text-black">{currentStock}</strong>
               <span className="mx-1.5 text-gray-400">→</span>
@@ -299,12 +306,12 @@ export default function StockAdjustmentModal({
           </div>
 
           <div>
-            <label className="block text-[10px] font-bold text-gray-600 uppercase tracking-widest mb-1.5">
+            <label className="block text-[9px] font-black text-black uppercase tracking-wider mb-1.5">
               Adjustment Note <span className="normal-case tracking-normal text-gray-400">(optional)</span>
             </label>
             <input
               type="text"
-              className="w-full bg-white border border-gray-200 focus:border-brand rounded-lg px-3.5 py-2.5 text-sm font-medium text-black outline-none"
+              className="w-full bg-white border border-black/10 focus:border-[#C9A063] focus:ring-2 focus:ring-[#C9A063]/15 rounded-xl px-3 py-2.5 text-xs font-semibold text-black outline-none placeholder:font-medium placeholder:text-gray-400"
               placeholder={active.placeholder}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
@@ -320,11 +327,11 @@ export default function StockAdjustmentModal({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-4 bg-gray-50 border-t border-black/10 flex justify-end gap-2">
+        <div className="px-5 py-4 bg-white border-t border-black/10 flex justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2.5 rounded-xl border border-gray-200 bg-white font-bold text-xs uppercase tracking-wider text-black hover:bg-gray-50 cursor-pointer"
+            className="px-5 py-2.5 rounded-xl border border-black/10 bg-white font-black text-[11px] uppercase tracking-wider text-black hover:bg-black/5 cursor-pointer"
           >
             Cancel
           </button>
@@ -332,7 +339,7 @@ export default function StockAdjustmentModal({
             type="button"
             onClick={handleSave}
             disabled={submitting}
-            className="px-5 py-2.5 rounded-xl bg-brand text-white font-bold text-xs uppercase tracking-wider hover:bg-[#27272A] disabled:opacity-50 inline-flex items-center gap-2 cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-brand via-brand to-brand text-black font-black text-[11px] uppercase tracking-wider shadow-md shadow-[#C9A063]/30 hover:brightness-110 disabled:opacity-50 inline-flex items-center gap-2 cursor-pointer transition-all"
           >
             {submitting ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
             Update ({netChange > 0 ? `+${netChange}` : netChange})

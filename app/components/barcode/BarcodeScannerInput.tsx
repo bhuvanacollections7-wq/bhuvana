@@ -321,43 +321,42 @@ export const BarcodeScannerInput: React.FC<BarcodeScannerInputProps> = ({
             e.preventDefault()
             if (manualCode.trim()) void processBarcode(manualCode.trim())
           }}
-          className="relative flex-1 flex items-center"
+          className="group flex flex-1 items-center gap-2 rounded-xl border border-black/15 bg-white p-1 shadow-xs transition-all focus-within:border-brand focus-within:ring-2 focus-within:ring-[#C9A063]/20"
         >
-          <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-brand flex items-center pointer-events-none">
-            <ScanLine size={18} />
-          </div>
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand text-white">
+            <ScanLine size={14} />
+          </span>
 
           <input
             id="barcode-scanner-search-input"
             name="barcodeSearch"
             ref={inputRef}
             type="text"
-            placeholder="Scan barcode with machine, camera, or type code..."
+            placeholder="Scan or type a barcode / product code"
             value={manualCode}
             onChange={(e) => setManualCode(e.target.value)}
             disabled={disabled || loading}
-            className="w-full pl-10 pr-24 py-3 rounded-2xl border-2 border-[#C9A063]/50 bg-white font-medium text-sm text-[#1F1F1F] placeholder:text-gray-400 outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 shadow-xs transition-all"
+            className="min-w-0 flex-1 bg-transparent px-1 py-1 text-xs font-semibold text-black placeholder:font-medium placeholder:text-gray-400 outline-none"
           />
 
-          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
-            {manualCode && (
-              <button
-                type="submit"
-                disabled={loading}
-                className="px-3 py-1.5 rounded-xl bg-brand text-white hover:bg-brand-dark text-xs font-semibold cursor-pointer shadow-xs"
-              >
-                {loading ? '...' : 'Add'}
-              </button>
-            )}
+          {manualCode && (
             <button
-              type="button"
-              onClick={() => setIsCameraOpen(true)}
-              title="Scan with Camera"
-              className="p-2 rounded-xl bg-white border border-gray-400/60 text-brand hover:text-black hover:border-brand transition-all cursor-pointer shadow-xs"
+              type="submit"
+              disabled={loading}
+              className="h-7 shrink-0 rounded-lg bg-brand px-3 text-[10px] font-black uppercase tracking-wider text-white transition-colors hover:bg-brand-dark cursor-pointer"
             >
-              <Camera size={16} />
+              {loading ? '...' : 'Add'}
             </button>
-          </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setIsCameraOpen(true)}
+            title="Scan with camera"
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-black/10 bg-white px-2.5 text-[10px] font-black uppercase tracking-wider text-black transition-colors hover:border-brand hover:bg-brand hover:text-white cursor-pointer"
+          >
+            <Camera size={13} />
+            <span className="hidden sm:inline">Camera</span>
+          </button>
         </form>
       </div>
 
@@ -383,24 +382,24 @@ export const BarcodeScannerInput: React.FC<BarcodeScannerInputProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) handleCloseCamera()
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B0A16]/80 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
         >
-          <div className="bg-gradient-to-br from-brand to-brand-deep rounded-3xl max-w-md w-full border border-brand shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 text-white">
-            <div className="px-5 py-4 border-b border-[#C9A063]/40 flex items-center justify-between">
+          <div className="bg-white rounded-2xl max-w-md w-full border border-black/10 shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 text-black">
+            <div className="px-5 py-4 border-b border-[#C9A063]/30 flex items-center justify-between bg-gradient-to-br from-brand-soft via-white to-brand-soft">
               <div className="flex items-center gap-2">
-                <Camera size={18} className="text-[#F6E3B4]" />
-                <span className="text-base font-serif font-semibold tracking-normal text-white">Camera Barcode Scanner</span>
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-soft via-brand to-brand text-black"><Camera size={17} /></span>
+                <span className="text-base font-black tracking-tight text-black">Camera Barcode Scanner</span>
               </div>
               <button
                 onClick={handleCloseCamera}
-                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer"
+                className="w-8 h-8 rounded-xl border border-black/10 bg-white flex items-center justify-center text-black hover:bg-brand hover:text-white cursor-pointer"
               >
                 <X size={16} />
               </button>
             </div>
 
             <div className="p-4 flex flex-col items-center">
-              <div className="relative w-full aspect-square max-w-[320px] rounded-2xl overflow-hidden border-2 border-brand bg-black">
+              <div className="relative w-full aspect-square max-w-[320px] rounded-2xl overflow-hidden border-2 border-[#C9A063] bg-black">
                 <video ref={videoRef} className="w-full h-full object-cover" />
                 {/* Visual Laser Reticle Guide */}
                 <div className="absolute inset-x-6 top-1/2 -translate-y-1/2 h-0.5 bg-red-500 shadow-[0_0_12px_red] animate-pulse" />
@@ -410,11 +409,11 @@ export const BarcodeScannerInput: React.FC<BarcodeScannerInputProps> = ({
               {/* Camera Switcher if multiple devices */}
               {videoDevices.length > 1 && (
                 <div className="mt-3 flex items-center gap-2 w-full max-w-[320px]">
-                  <SwitchCamera size={15} className="text-[#F6E3B4] shrink-0" />
+                  <SwitchCamera size={15} className="text-brand shrink-0" />
                   <select
                     value={selectedDeviceId}
                     onChange={(e) => setSelectedDeviceId(e.target.value)}
-                    className="w-full bg-brand-dark border border-gray-700 text-xs font-medium text-white rounded-lg px-2 py-1.5 outline-none focus:border-brand"
+                    className="w-full bg-white border border-black/10 text-xs font-semibold text-black rounded-lg px-2 py-1.5 outline-none focus:border-[#C9A063]"
                   >
                     {videoDevices.map((d) => (
                       <option key={d.deviceId} value={d.deviceId}>
@@ -425,7 +424,7 @@ export const BarcodeScannerInput: React.FC<BarcodeScannerInputProps> = ({
                 </div>
               )}
 
-              <p className="text-xs text-[#F6E3B4] mt-3 text-center font-medium">
+              <p className="text-xs text-black/55 mt-3 text-center font-semibold">
                 Align the red line with the barcode sticker on the product
               </p>
             </div>

@@ -40,7 +40,7 @@ interface Props {
 const inr = (n: number) =>
   `₹${Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
-const PALETTE = ["#A4164E", "#10B981", "#3E6F8E", "#F59E0B", "#8B5CF6", "#EF4444", "#06B6D4", "#84CC16", "#EC4899", "#64748B"];
+const PALETTE = ["#0B0B0B", "#10B981", "#3E6F8E", "#F59E0B", "#8B5CF6", "#EF4444", "#06B6D4", "#84CC16", "#EC4899", "#64748B"];
 
 export default function ExpenseCategoryManager({ open, categories, usage, saving, onClose, onSave }: Props) {
   const [rows, setRows] = useState<Row[]>([]);
@@ -154,14 +154,14 @@ export default function ExpenseCategoryManager({ open, categories, usage, saving
         <div className="px-5 pt-5 pb-4 border-b border-black/10 flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-brand/10 flex items-center justify-center">
-              <Tag className="w-5 h-5 text-brand" />
+              <Tag className="w-5 h-5 text-[#111111]" />
             </div>
             <div>
               <h3 className="text-lg font-black text-black tracking-tight leading-tight">Manage Categories</h3>
               <p className="text-[11px] font-semibold text-black/55 mt-0.5">Add, rename or remove expense categories</p>
             </div>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-black/5 flex items-center justify-center cursor-pointer" aria-label="Close">
+          <button onClick={onClose} className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border border-black/10 bg-white text-black hover:bg-brand hover:border-brand hover:text-white transition-colors cursor-pointer" aria-label="Close">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -174,7 +174,7 @@ export default function ExpenseCategoryManager({ open, categories, usage, saving
               onChange={(e) => setNewName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && add()}
               placeholder="New category name, e.g. Festival decorations"
-              className="flex-1 bg-[#FAFAFA] border border-black/10 focus:border-brand rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none"
+              className="flex-1 bg-[#FAFAFA] border border-black/10 focus:border-[#C9A063] rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none"
             />
             <button
               onClick={add}
@@ -221,7 +221,7 @@ export default function ExpenseCategoryManager({ open, categories, usage, saving
                         <div className="text-sm font-black text-black truncate">{r.name}</div>
                         <div className="text-[11px] font-semibold text-black/50 truncate">
                           {u.count > 0 ? `${u.count} expense${u.count === 1 ? "" : "s"} · ${inr(u.total)}` : r.original ? "No expenses yet" : "New category"}
-                          {renamed && <span className="text-brand"> · was “{r.original}”</span>}
+                          {renamed && <span className="text-[#111111]"> · was “{r.original}”</span>}
                         </div>
                       </>
                     )}

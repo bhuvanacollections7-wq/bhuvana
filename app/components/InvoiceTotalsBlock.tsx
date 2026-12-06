@@ -37,7 +37,7 @@ export default function InvoiceTotalsBlock({
 
       {/* Manual Discount (if > 0) */}
       {totals.manualDiscount > 0 && (
-        <div className="flex justify-between items-center text-brand">
+        <div className="flex justify-between items-center text-[#111111]">
           <span className="font-medium">{manualDiscountLabel}</span>
           <span className="font-mono font-medium tabular-nums whitespace-nowrap">
             -₹{formatINR(totals.manualDiscount)}
@@ -47,7 +47,7 @@ export default function InvoiceTotalsBlock({
 
       {/* Coupon Discount (if > 0) */}
       {totals.couponDiscount > 0 && (
-        <div className="flex justify-between items-center text-brand">
+        <div className="flex justify-between items-center text-[#111111]">
           <span className="font-medium">Coupon Discount{couponCode ? ` (${couponCode})` : ""}</span>
           <span className="font-mono font-medium tabular-nums whitespace-nowrap">
             -₹{formatINR(totals.couponDiscount)}
@@ -57,7 +57,7 @@ export default function InvoiceTotalsBlock({
 
       {/* Fallback discount if neither manual nor coupon split is separate but total discount > 0 */}
       {totals.manualDiscount === 0 && totals.couponDiscount === 0 && totals.discount > 0 && (
-        <div className="flex justify-between items-center text-brand">
+        <div className="flex justify-between items-center text-[#111111]">
           <span className="font-medium">Discount</span>
           <span className="font-mono font-medium tabular-nums whitespace-nowrap">
             -₹{formatINR(totals.discount)}
@@ -113,10 +113,10 @@ export default function InvoiceTotalsBlock({
 
       {/* Divider & TOTAL */}
       <div className="border-t-2 border-brand py-2 mt-2 flex justify-between items-baseline">
-        <span className="text-sm font-black uppercase tracking-wider text-brand">
+        <span className="text-sm font-black uppercase tracking-wider text-[#111111]">
           {totals.gstAmount > 0 ? (totals.taxMode === "exclusive" ? "TOTAL (GST added)" : "TOTAL (incl. GST)") : "TOTAL"}
         </span>
-        <span className="font-mono font-black text-base text-brand tabular-nums whitespace-nowrap">
+        <span className="font-mono font-black text-base text-[#111111] tabular-nums whitespace-nowrap">
           ₹{formatINR(totals.grandTotal)}
         </span>
       </div>

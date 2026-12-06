@@ -97,12 +97,12 @@ export default function InvoiceModal({
     <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-[400] flex items-center justify-center p-2 sm:p-4 animate-in fade-in duration-150">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl h-[92vh] sm:h-[88vh] flex flex-col overflow-hidden border border-neutral-300 transform scale-100 animate-in zoom-in-95 duration-150">
         {/* Header Bar — Streamlined Single-Action Layout */}
-        <div className="px-4 py-3 flex justify-between items-center bg-neutral-900 text-white border-b border-neutral-800 shrink-0">
+        <div className="px-4 py-3 flex justify-between items-center bg-gradient-to-br from-brand-soft via-white to-brand-soft text-black border-b border-[#C9A063]/30 shrink-0">
           <div className="flex items-center gap-2 sm:gap-3">
             <span className="w-2.5 h-2.5 rounded-full bg-brand" />
-            <h3 className="font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 text-white">
+            <h3 className="font-black text-xs uppercase tracking-wider flex items-center gap-1.5 text-black">
               <span>Invoice Preview</span>
-              <span className="text-neutral-400 font-mono">#{orderId}</span>
+              <span className="text-brand-dark font-mono">#{orderId}</span>
             </h3>
           </div>
 
@@ -121,7 +121,7 @@ export default function InvoiceModal({
               href={`/invoice/${orderId}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs font-semibold text-neutral-300 hover:text-white px-2.5 py-1.5 bg-white/10 hover:bg-white/20 rounded-lg transition-colors flex items-center gap-1"
+              className="text-xs font-bold text-black px-2.5 py-1.5 bg-white border border-black/10 hover:bg-black/5 rounded-lg transition-colors flex items-center gap-1"
             >
               <span>Full Page</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -130,7 +130,7 @@ export default function InvoiceModal({
             <button
               type="button"
               onClick={onClose}
-              className="w-7 h-7 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors cursor-pointer"
+              className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border border-black/10 bg-white text-black hover:bg-brand hover:border-brand hover:text-white transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -138,10 +138,10 @@ export default function InvoiceModal({
         </div>
 
         {/* Modal Content */}
-        <div className="flex-1 w-full bg-neutral-100 overflow-y-auto p-3 sm:p-6 flex flex-col items-center">
+        <div className="flex-1 w-full bg-brand-tint overflow-y-auto p-3 sm:p-6 flex flex-col items-center">
           {loading && (
             <div className="min-h-[300px] flex flex-col items-center justify-center gap-3">
-              <Loader2 className="w-8 h-8 text-brand animate-spin" />
+              <Loader2 className="w-8 h-8 text-[#111111] animate-spin" />
               <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">
                 Loading Invoice Details...
               </span>
@@ -151,14 +151,14 @@ export default function InvoiceModal({
           {error && !loading && (
             <div className="min-h-[300px] flex flex-col items-center justify-center p-6 text-center">
               <div className="w-12 h-12 rounded-xl bg-white border border-gray-200 flex items-center justify-center mb-3 text-gray-400 shadow-xs">
-                <FileText className="w-6 h-6 text-brand" />
+                <FileText className="w-6 h-6 text-[#111111]" />
               </div>
               <h4 className="text-sm font-bold text-gray-900 mb-1">Invoice Not Found</h4>
               <p className="text-xs text-gray-500 max-w-sm mb-4">{error}</p>
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-900 text-white text-xs font-semibold rounded-lg hover:bg-neutral-800 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand text-white text-xs font-semibold rounded-lg hover:bg-brand-dark transition-colors"
               >
                 <ArrowLeft className="w-3.5 h-3.5" /> Back to Dashboard
               </button>

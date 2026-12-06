@@ -1,5 +1,6 @@
 "use client";
 
+import DateParts from "@/app/components/DateParts";
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -104,6 +105,8 @@ export default function OutstandingCredits({
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"outstanding" | "history">("outstanding");
   const [search, setSearch] = useState("");
+  const [searchName, setSearchName] = useState("");
+  const [searchPhone, setSearchPhone] = useState("");
   const [datePreset, setDatePreset] = useState<DatePreset>("all");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
@@ -161,33 +164,34 @@ export default function OutstandingCredits({
       .sort((a, b) => (b.credit_paid_at || b.created_at || "").localeCompare(a.credit_paid_at || a.created_at || ""));
   }, [effectiveOrders]);
 
+  // Period pills filter by their own range; the From / To boxes stay empty (dd-mm-yyyy) until a date is picked.
   const applyDatePreset = (preset: DatePreset) => {
-    if (preset === "today" || preset === "week" || preset === "month" || preset === "year") {
-      const { from, to } = getPresetRange(preset);
-      setFromDate(from);
-      setToDate(to);
-    } else {
-      setFromDate("");
-      setToDate("");
-    }
+    setFromDate("");
+    setToDate("");
     setDatePreset(preset);
   };
 
   const matchesSearch = (o: OrderWithRelations, query: string) => {
     const q = query.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      (o.customer_name || "").toLowerCase().includes(q) ||
-      (o.customer_phone || "").toLowerCase().includes(q) ||
-      (o.id || "").toLowerCase().includes(q)
-    );
+    const n = searchName.trim().toLowerCase();
+    const p = searchPhone.replace(/\D/g, "");
+    const r = o as OrderWithRelations & Record<string, unknown>;
+    const inv = [r.invoice_number, r.invoice_no, r.invoiceNo, r.order_id, r.id].filter(Boolean).join(" ").toLowerCase();
+    if (q && !inv.includes(q)) return false;
+    if (n && !(o.customer_name || "").toLowerCase().includes(n)) return false;
+    if (p && !(o.customer_phone || "").replace(/\D/g, "").includes(p)) return false;
+    return true;
   };
 
   const matchesDate = (o: OrderWithRelations) => {
-    if (!fromDate && !toDate) return true;
+    const range =
+      datePreset === "today" || datePreset === "week" || datePreset === "month" || datePreset === "year"
+        ? getPresetRange(datePreset)
+        : { from: fromDate, to: toDate };
+    if (!range.from && !range.to) return true;
     const saleDateStr = (o.bill_date || o.created_at || "").split("T")[0];
-    if (fromDate && saleDateStr < fromDate) return false;
-    if (toDate && saleDateStr > toDate) return false;
+    if (range.from && saleDateStr < range.from) return false;
+    if (range.to && saleDateStr > range.to) return false;
     return true;
   };
 
@@ -199,11 +203,11 @@ export default function OutstandingCredits({
         ...o,
         daysOverdue: toDaysOverdue(o.credit_due_date),
       }));
-  }, [allOutstanding, search, fromDate, toDate]);
+  }, [allOutstanding, search, searchName, searchPhone, fromDate, toDate, datePreset]);
 
   const filteredHistory = useMemo(() => {
     return allHistory.filter((o) => matchesSearch(o, search)).filter(matchesDate);
-  }, [allHistory, search, fromDate, toDate]);
+  }, [allHistory, search, searchName, searchPhone, fromDate, toDate, datePreset]);
 
   // Metric KPI Cards Calculation (respects active date/period filters)
   const totalReceived = useMemo(() => {
@@ -352,44 +356,44 @@ export default function OutstandingCredits({
   // KPI Card Config
   const kpiCards = [
     {
-      label: "TOTAL AMOUNT RECEIVED",
+      label: "Amount Received",
       value: formatCurrency(totalReceived),
       subtext: `${allHistory.length} Settled Invoices`,
       icon: CheckCircle2,
       textColor: "text-emerald-600",
       bgColor: "bg-emerald-50",
       borderColor: "border-emerald-200",
-      iconBg: "bg-emerald-100 text-emerald-700",
+      iconBg: "bg-[#DCFCE7] text-[#16A34A]",
     },
     {
-      label: "NEEDED TO RECEIVE (OUTSTANDING)",
+      label: "Outstanding Balance",
       value: formatCurrency(totalOutstanding),
       subtext: `${allOutstanding.length} Pending Credit Bills`,
       icon: IndianRupee,
-      textColor: "text-brand",
+      textColor: "text-[#111111]",
       bgColor: "bg-brand-soft/70",
-      borderColor: "border-brand/20",
-      iconBg: "bg-brand/10 text-brand",
+      borderColor: "border-[#C9A063]/20",
+      iconBg: "bg-[#FEF3C7] text-brand",
     },
     {
-      label: "TOTAL CREDIT BILLED",
+      label: "Total Credit Billed",
       value: formatCurrency(totalCreditBilled),
       subtext: `${totalBillsCount} Total Invoices`,
       icon: Wallet,
       textColor: "text-indigo-600",
       bgColor: "bg-indigo-50",
       borderColor: "border-indigo-200",
-      iconBg: "bg-indigo-100 text-indigo-700",
+      iconBg: "bg-[#DBEAFE] text-[#2563EB]",
     },
     {
-      label: "OVERDUE AMOUNT",
+      label: "Overdue Amount",
       value: formatCurrency(totalOverdue),
       subtext: `${overdueList.length} Overdue Bills`,
       icon: AlertTriangle,
       textColor: "text-rose-600",
       bgColor: "bg-rose-50",
       borderColor: "border-rose-200",
-      iconBg: "bg-rose-100 text-rose-700",
+      iconBg: "bg-[#FEE2E2] text-[#DC2626]",
     },
   ];
 
@@ -397,7 +401,7 @@ export default function OutstandingCredits({
   const pendingBalance = pendingNorm ? calculateOrderTotals(pendingNorm).balance : 0;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-5 animate-in fade-in duration-200">
       <SettlePaymentModal
         open={Boolean(pendingSettle)}
         title={`Settle #${pendingNorm?.invoiceNo || pendingNorm?.invoice_no || ""} · ${pendingNorm?.customer_name || ""}`}
@@ -412,188 +416,143 @@ export default function OutstandingCredits({
         onView={onViewInvoice ? (o) => onViewInvoice(o.id) : undefined}
         onPrint={onPrintInvoice ? (o) => onPrintInvoice(o.id) : undefined}
       />
-      {/* ── HEADER ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* ── HEADER (matches Advance Orders) ── */}
+      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
         <div>
-          <h2 className="flex items-center gap-2.5 text-[26px] font-black text-[#111111] tracking-tight leading-tight">
-            <span className="w-1.5 h-7 rounded-full bg-brand flex-shrink-0 inline-block" />
-            <span>Outstanding Credits</span>
-          </h2>
-          <p className="text-sm font-medium text-gray-500 leading-snug mt-1">
-            Track pending credit invoices, customer payment dues, and settlement history
-          </p>
-        </div>
-        {onOrdersUpdated && (
-          <button
-            onClick={() => onOrdersUpdated()}
-            className="self-start sm:self-auto text-xs font-bold text-brand hover:text-white bg-brand/10 hover:bg-brand border border-brand/30 px-3 py-2 rounded-xl transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-xs"
-          >
-            <RefreshCw className="w-3.5 h-3.5" /> Refresh Credits
-          </button>
-        )}
-      </div>
-
-      {/* ── METRIC CARDS ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {kpiCards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <div
-              key={card.label}
-              className={`rounded-2xl p-4.5 border ${card.borderColor} ${card.bgColor} shadow-sm flex flex-col justify-between transition-all hover:shadow-md`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-[10px] font-black uppercase tracking-wider text-gray-500 truncate">
-                    {card.label}
-                  </div>
-                  <div className={`mt-1.5 text-2xl font-black ${card.textColor} tracking-tight break-words`}>
-                    {card.value}
-                  </div>
-                </div>
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${card.iconBg}`}>
-                  <Icon className="w-5 h-5" />
-                </div>
-              </div>
-              <div className="mt-3 text-[11px] font-bold text-gray-500 border-t border-black/5 pt-2 flex items-center gap-1">
-                <span>{card.subtext}</span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* ── FILTER & SEARCH TOOLBAR ── */}
-      <div className="bg-white border border-black/10 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          {/* Tab buttons */}
-          <div className="flex items-center gap-6 border-b md:border-b-0 border-gray-100 pb-2 md:pb-0">
-            <button
-              type="button"
-              onClick={() => setActiveTab("outstanding")}
-              className={`pb-2 text-sm font-black tracking-wider uppercase transition-all relative cursor-pointer ${
-                activeTab === "outstanding" ? "text-brand" : "text-gray-400 hover:text-gray-700"
-              }`}
-            >
-              <span>OUTSTANDING</span>
-              <span className="ml-1.5 px-2 py-0.5 rounded-full text-xs font-bold bg-brand/10 text-brand">
-                {filteredOutstanding.length}
-              </span>
-              {activeTab === "outstanding" && (
-                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand rounded-full" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("history")}
-              className={`pb-2 text-sm font-black tracking-wider uppercase transition-all relative cursor-pointer ${
-                activeTab === "history" ? "text-brand" : "text-gray-400 hover:text-gray-700"
-              }`}
-            >
-              <span>HISTORY</span>
-              <span className="ml-1.5 px-2 py-0.5 rounded-full text-xs font-bold bg-gray-100 text-gray-600">
-                {filteredHistory.length}
-              </span>
-              {activeTab === "history" && (
-                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand rounded-full" />
-              )}
-            </button>
-          </div>
-
-          {/* Search Input */}
-          <div className="relative w-full md:w-80">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search invoice #, customer name, phone..."
-              className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50/50 text-xs font-semibold text-gray-900 focus:bg-white focus:border-brand focus:ring-1 focus:ring-brand focus:outline-none transition-all"
-            />
-          </div>
+          <h2 className="text-[28px] font-black text-black tracking-tight leading-tight whitespace-nowrap">Outstanding Credits</h2>
+          <p className="text-xs text-black/70 font-semibold mt-1">Track credit bills, payment dues and settlements</p>
         </div>
 
-        {/* Date Filters */}
-        <div className="space-y-2 pt-2 border-t border-gray-100">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">
-              Filter by Sale Date
-            </span>
-            {(fromDate || toDate || datePreset !== "all") && (
-              <button
-                onClick={() => applyDatePreset("all")}
-                className="text-[10px] font-bold text-brand hover:underline cursor-pointer"
-              >
-                Clear Filters
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap 2xl:flex-nowrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
+          <div className="flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl p-1.5 gap-0.5 shadow-xs max-w-full">
+            <span className="text-[9px] font-black text-black uppercase tracking-wider px-2">Period:</span>
             {(
               [
+                ["all", "All Time"],
                 ["today", "Today"],
                 ["week", "This Week"],
                 ["month", "This Month"],
                 ["year", "This Year"],
-                ["all", "All Dates"],
               ] as const
             ).map(([val, label]) => (
               <button
                 key={val}
                 type="button"
                 onClick={() => applyDatePreset(val)}
-                className={`text-xs font-bold px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                  datePreset === val
-                    ? "bg-brand text-white shadow-xs"
-                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer ${
+                  datePreset === val ? "bg-brand text-white shadow-sm" : "text-black hover:bg-black/5"
                 }`}
               >
                 {label}
               </button>
             ))}
+          </div>
 
-            <div className="flex items-center gap-2 ml-auto flex-wrap">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-bold text-gray-400 uppercase">From:</span>
-                <input
-                  type="date"
-                  value={fromDate}
-                  onChange={(e) => {
-                    setFromDate(e.target.value);
-                    setDatePreset("custom");
-                  }}
-                  className="h-8 px-2.5 text-xs font-semibold rounded-lg border border-gray-200 bg-white focus:border-brand focus:outline-none"
-                />
+          <div className="flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl px-3 py-2 gap-3 shadow-xs">
+            <label className="flex items-center gap-1.5">
+              <span className="text-[9px] font-black uppercase tracking-wider text-black">From:</span>
+              <DateParts value={fromDate} onChange={(v: string) => {
+                  setFromDate(v);
+                  setDatePreset("custom");
+                }} />
+            </label>
+            <label className="flex items-center gap-1.5">
+              <span className="text-[9px] font-black uppercase tracking-wider text-black">To:</span>
+              <DateParts value={toDate} onChange={(v: string) => {
+                  setToDate(v);
+                  setDatePreset("custom");
+                }} />
+            </label>
+          </div>
+
+          {onOrdersUpdated && (
+            <button
+              onClick={() => onOrdersUpdated()}
+              className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border-2 border-brand bg-white px-4 py-2.5 text-[11px] font-black uppercase tracking-wider text-brand hover:bg-brand/10 transition-colors cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4" /> Refresh
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* ── STAT CARDS ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {kpiCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <div key={card.label} className="bg-white border border-black/10 rounded-2xl px-4 py-4 shadow-sm flex justify-between items-center gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-black text-brand uppercase tracking-wider truncate">{card.label}</p>
+                <p className="text-xl font-black text-black mt-1.5">{card.value}</p>
+                <p className="text-[10px] font-semibold text-black/50 mt-0.5">{card.subtext}</p>
               </div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-bold text-gray-400 uppercase">To:</span>
-                <input
-                  type="date"
-                  value={toDate}
-                  onChange={(e) => {
-                    setToDate(e.target.value);
-                    setDatePreset("custom");
-                  }}
-                  className="h-8 px-2.5 text-xs font-semibold rounded-lg border border-gray-200 bg-white focus:border-brand focus:outline-none"
-                />
+              <div className={`w-10 h-10 rounded-lg border border-black/5 flex items-center justify-center shrink-0 ${card.iconBg}`}>
+                <Icon className="w-5 h-5" />
               </div>
             </div>
+          );
+        })}
+      </div>
+
+      {/* ── FILTER CARD (matches Advance Orders) ── */}
+      <div className="bg-white border border-black/10 rounded-2xl p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <label className="block">
+          <span className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">Search Invoice No</span>
+          <div className="relative">
+            <Search className="w-4 h-4 text-black/50 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="e.g. INV-..."
+              className="w-full bg-white border border-black/10 rounded-xl pl-9 pr-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-[#C9A063]"
+            />
           </div>
-        </div>
+        </label>
+        <label className="block">
+          <span className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">Customer Name</span>
+          <input
+            type="text"
+            value={searchName}
+            onChange={(e) => setSearchName(e.target.value)}
+            placeholder="Search name..."
+            className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-[#C9A063]"
+          />
+        </label>
+        <label className="block">
+          <span className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">Customer Phone</span>
+          <input
+            type="text"
+            value={searchPhone}
+            onChange={(e) => setSearchPhone(e.target.value)}
+            placeholder="Search phone..."
+            className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-[#C9A063]"
+          />
+        </label>
+        <label className="block">
+          <span className="block text-[9px] font-black uppercase tracking-wider text-black mb-1.5">Credit Status</span>
+          <select
+            value={activeTab}
+            onChange={(e) => setActiveTab(e.target.value as "outstanding" | "history")}
+            className="w-full bg-white border border-black/10 rounded-xl px-3 py-2.5 text-xs font-bold focus:outline-none focus:border-[#C9A063] cursor-pointer"
+          >
+            <option value="outstanding">Outstanding ({filteredOutstanding.length})</option>
+            <option value="history">Settled History ({filteredHistory.length})</option>
+          </select>
+        </label>
       </div>
 
       {/* ── TAB 1: OUTSTANDING TABLE ── */}
       {activeTab === "outstanding" && (
         <div className="bg-white border border-black/10 rounded-2xl overflow-hidden shadow-sm">
           {filteredOutstanding.length === 0 ? (
-            <div className="py-16 text-center">
+            <div className="p-10 text-center">
               <div className="w-14 h-14 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3">
                 <CheckCircle2 className="w-7 h-7" />
               </div>
               <p className="text-sm font-black text-gray-900">
-                {search || fromDate || toDate
+                {search || searchName || searchPhone || fromDate || toDate
                   ? "No outstanding credit bills match your filters."
                   : "All credit invoices have been settled!"}
               </p>
@@ -614,7 +573,7 @@ export default function OutstandingCredits({
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="font-black text-gray-900 text-sm">{order.customer_name}</p>
-                          <p className="text-xs font-mono font-bold text-brand mt-0.5">
+                          <p className="text-xs font-mono font-bold text-[#111111] mt-0.5">
                             {order.invoice_number || order.invoice_no || order.invoiceNo || order.order_id || `#INV-${String(order.id).slice(0, 8).toUpperCase()}`} • {order.customer_phone || "No phone"}
                           </p>
                         </div>
@@ -627,11 +586,10 @@ export default function OutstandingCredits({
                         </span>
                         <div className="flex items-center gap-1.5">
                           <span className="text-[11px] font-bold text-gray-500">Due:</span>
-                          <input
-                            type="date"
+                          <DateParts
                             value={order.credit_due_date || ""}
                             disabled={savingDueDateId === order.id}
-                            onChange={(e) => void handleDueDateChange(order, e.target.value)}
+                            onChange={(v: string) => void handleDueDateChange(order, v)}
                             className={`px-2 py-0.5 rounded-md text-xs font-bold border cursor-pointer outline-none ${
                               isOverdue
                                 ? "bg-rose-50 text-rose-700 border-rose-300"
@@ -658,9 +616,9 @@ export default function OutstandingCredits({
                             <button
                               onClick={() => onViewInvoice(order.id)}
                               className="p-2 text-gray-600 hover:text-black bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer"
-                              title="View Invoice"
+                              title="View order details"
                             >
-                              <Eye className="w-3.5 h-3.5" />
+                              <Eye className="w-4 h-4" />
                             </button>
                           )}
                           {onPrintInvoice && (
@@ -669,7 +627,7 @@ export default function OutstandingCredits({
                               className="p-2 text-amber-600 bg-amber-50 hover:bg-amber-100 rounded-lg transition-colors cursor-pointer"
                               title="Print Receipt"
                             >
-                              <Printer className="w-3.5 h-3.5" />
+                              <Printer className="w-4 h-4" />
                             </button>
                           )}
                           <button
@@ -677,7 +635,7 @@ export default function OutstandingCredits({
                             className="p-2 text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer"
                             title="Send WhatsApp Reminder"
                           >
-                            <MessageCircle className="w-3.5 h-3.5" />
+                            <MessageCircle className="w-4 h-4" />
                           </button>
                           {onDeleteOrder && (
                             <button
@@ -689,7 +647,7 @@ export default function OutstandingCredits({
                               className="p-2 text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors cursor-pointer"
                               title="Delete Order"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           )}
                         </div>
@@ -698,7 +656,7 @@ export default function OutstandingCredits({
                           type="button"
                           onClick={() => void handleMarkAsPaid(order)}
                           disabled={Boolean(settlingId && (settlingId === order.id || settlingId === order.invoiceNo || settlingId === order.invoice_no))}
-                          className="bg-brand hover:bg-[#d4008a] text-white font-bold px-3 py-1.5 rounded-lg transition-colors text-xs shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+                          className="bg-brand hover:bg-brand-dark text-white font-black uppercase tracking-wider px-3 h-8 rounded-lg transition-colors text-[10px] shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>{settlingId && (settlingId === order.id || settlingId === order.invoiceNo || settlingId === order.invoice_no) ? "Saving..." : "Mark as Paid"}</span>
@@ -712,46 +670,45 @@ export default function OutstandingCredits({
               {/* Desktop Table */}
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-xs whitespace-nowrap">
-                  <thead className="bg-gray-50/80 border-b border-gray-200 text-[10px] font-black text-gray-500 uppercase tracking-wider select-none">
+                  <thead className="border-b border-black/10 text-[11px] font-black text-black uppercase tracking-wider select-none">
                     <tr>
-                      <th className="p-3.5">Invoice #</th>
-                      <th className="p-3.5">Customer</th>
-                      <th className="p-3.5">Sale Date</th>
-                      <th className="p-3.5">Due Date</th>
-                      <th className="p-3.5 text-right">Amount</th>
-                      <th className="p-3.5 text-center">Actions</th>
+                      <th className="px-4 py-4">Invoice #</th>
+                      <th className="px-4 py-4">Customer</th>
+                      <th className="px-4 py-4">Sale Date</th>
+                      <th className="px-4 py-4">Due Date</th>
+                      <th className="px-4 py-4 text-right">Amount</th>
+                      <th className="px-4 py-4 text-center">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100">
+                  <tbody className="divide-y divide-black/5">
                     {filteredOutstanding.map((order) => {
                       const isOverdue = order.daysOverdue > 0;
                       const isDueToday = order.daysOverdue === 0;
 
                       return (
-                        <tr key={order.id} className="hover:bg-brand-soft/20 transition-colors">
-                          <td className="p-3.5 font-mono font-bold text-gray-800">
+                        <tr key={order.id} className="hover:bg-brand-tint transition-colors">
+                          <td className="px-4 py-4 font-medium text-black">
                             {order.invoice_number || order.invoice_no || order.invoiceNo || order.order_id || `#INV-${String(order.id).slice(0, 8).toUpperCase()}`}
                           </td>
-                          <td className="p-3.5">
-                            <div className="font-black text-gray-900 text-xs">{order.customer_name}</div>
-                            <div className="text-[10px] text-gray-400 font-semibold">{order.customer_phone || "—"}</div>
+                          <td className="px-4 py-4">
+                            <div className="font-bold text-black text-xs">{order.customer_name || "Guest"}</div>
+                            <div className="font-mono text-[10px] text-black/60 font-bold">{order.customer_phone || "—"}</div>
                           </td>
-                          <td className="p-3.5 text-gray-600 font-semibold">
+                          <td className="px-4 py-4 font-black text-black">
                             {formatDate(order.bill_date || order.created_at)}
                           </td>
-                          <td className="p-3.5">
+                          <td className="px-4 py-4">
                             <div className="flex items-center gap-2">
-                              <input
-                                type="date"
+                              <DateParts
                                 value={order.credit_due_date || ""}
                                 disabled={savingDueDateId === order.id}
-                                onChange={(e) => void handleDueDateChange(order, e.target.value)}
+                                onChange={(v: string) => void handleDueDateChange(order, v)}
                                 className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer outline-none transition-all ${
                                   isOverdue
                                     ? "bg-rose-50 text-rose-700 border-rose-300"
                                     : isDueToday
                                     ? "bg-amber-50 text-amber-800 border-amber-300"
-                                    : "bg-gray-50 text-gray-700 border-gray-200 focus:border-brand"
+                                    : "bg-gray-50 text-gray-700 border-gray-200 focus:border-[#C9A063]"
                                 }`}
                               />
                               {(isOverdue || isDueToday) && (
@@ -765,38 +722,38 @@ export default function OutstandingCredits({
                               )}
                             </div>
                           </td>
-                          <td className="p-3.5 text-right font-black text-rose-600 text-sm">
+                          <td className="px-4 py-4 text-right font-black text-rose-600 text-sm">
                             {formatCurrency(calculateOrderTotals(order).balance)}
                           </td>
-                          <td className="p-3.5">
+                          <td className="px-4 py-4">
                             <div className="flex items-center justify-center gap-1.5">
                               {onViewInvoice && (
                                 <button
                                   type="button"
                                   onClick={() => onViewInvoice(order.id)}
-                                  className="p-1.5 rounded-lg text-gray-600 hover:text-black hover:bg-gray-100 transition-colors cursor-pointer"
-                                  title="View Invoice"
+                                  className="flex items-center justify-center w-8 h-8 bg-black/5 hover:bg-black/10 text-black rounded-lg transition-colors cursor-pointer"
+                                  title="View order details"
                                 >
-                                  <Eye className="w-3.5 h-3.5" />
+                                  <Eye className="w-4 h-4" />
                                 </button>
                               )}
                               {onPrintInvoice && (
                                 <button
                                   type="button"
                                   onClick={() => onPrintInvoice(order.id)}
-                                  className="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
+                                  className="flex items-center justify-center w-8 h-8 bg-brand/15 hover:bg-brand/30 text-brand-dark rounded-lg transition-colors cursor-pointer"
                                   title="Print Receipt"
                                 >
-                                  <Printer className="w-3.5 h-3.5" />
+                                  <Printer className="w-4 h-4" />
                                 </button>
                               )}
                               <button
                                 type="button"
                                 onClick={() => handleWhatsAppShare(order)}
-                                className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
+                                className="flex items-center justify-center w-8 h-8 bg-[#10B981]/10 hover:bg-[#10B981]/20 text-[#10B981] rounded-lg transition-colors cursor-pointer"
                                 title="Send WhatsApp Payment Reminder"
                               >
-                                <MessageCircle className="w-3.5 h-3.5" />
+                                <MessageCircle className="w-4 h-4" />
                               </button>
                               {onDeleteOrder && (
                                 <button
@@ -806,17 +763,17 @@ export default function OutstandingCredits({
                                       onDeleteOrder(order.id);
                                     }
                                   }}
-                                  className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                  className="flex items-center justify-center w-8 h-8 bg-[#FEE2E2] hover:bg-[#FECACA] text-[#DC2626] rounded-lg transition-colors cursor-pointer"
                                   title="Delete Order"
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <Trash2 className="w-4 h-4" />
                                 </button>
                               )}
                               <button
                                 type="button"
                                 onClick={() => void handleMarkAsPaid(order)}
                                 disabled={Boolean(settlingId && (settlingId === order.id || settlingId === order.invoiceNo || settlingId === order.invoice_no))}
-                                className="ml-1 bg-brand hover:bg-[#d4008a] text-white font-bold px-3 py-1.5 rounded-lg transition-colors text-xs shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                className="ml-1 bg-brand hover:bg-brand-dark text-white font-black uppercase tracking-wider px-3 h-8 rounded-lg transition-colors text-[10px] shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5" />
                                 <span>{settlingId && (settlingId === order.id || settlingId === order.invoiceNo || settlingId === order.invoice_no) ? "Saving..." : "Mark as Paid"}</span>
@@ -837,18 +794,18 @@ export default function OutstandingCredits({
       {/* ── TAB 2: SETTLED HISTORY TABLE ── */}
       {activeTab === "history" && (
         <div className="bg-white border border-black/10 rounded-2xl overflow-hidden shadow-sm">
-          <div className="flex items-center gap-2 px-5 py-4 border-b border-gray-100 bg-gray-50/50">
-            <History className="w-4 h-4 text-brand" />
+          <div className="flex items-center gap-3 px-4 py-3.5 border-b border-black/10 bg-brand-soft/60">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand/20 text-brand-dark"><History className="w-4 h-4" /></span>
             <div>
-              <h3 className="text-xs font-black text-gray-900 uppercase tracking-wider">Credit Settlement History</h3>
-              <p className="text-[11px] font-medium text-gray-400">All credit bills that have been marked as settled & paid</p>
+              <h3 className="text-[11px] font-black text-black uppercase tracking-wider">Credit Settlement History</h3>
+              <p className="text-[10px] font-semibold text-black/50">All credit bills that have been marked as settled & paid</p>
             </div>
           </div>
 
           {filteredHistory.length === 0 ? (
-            <div className="py-16 text-center">
+            <div className="p-10 text-center">
               <p className="text-xs font-black text-gray-400">
-                {search || fromDate || toDate
+                {search || searchName || searchPhone || fromDate || toDate
                   ? "No settled credit bills match your search criteria."
                   : "No credit bills have been settled yet."}
               </p>
@@ -883,9 +840,9 @@ export default function OutstandingCredits({
                         <button
                           onClick={() => onViewInvoice(order.id)}
                           className="p-2 text-gray-600 hover:text-black bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer"
-                          title="View Invoice"
+                          title="View order details"
                         >
-                          <Eye className="w-3.5 h-3.5" />
+                          <Eye className="w-4 h-4" />
                         </button>
                       )}
                       {onPrintInvoice && (
@@ -894,7 +851,7 @@ export default function OutstandingCredits({
                           className="p-2 text-amber-600 bg-amber-50 hover:bg-amber-100 rounded-lg transition-colors cursor-pointer"
                           title="Print Receipt"
                         >
-                          <Printer className="w-3.5 h-3.5" />
+                          <Printer className="w-4 h-4" />
                         </button>
                       )}
                       <button
@@ -902,7 +859,7 @@ export default function OutstandingCredits({
                         className="p-2 text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer"
                         title="Share WhatsApp Receipt"
                       >
-                        <MessageCircle className="w-3.5 h-3.5" />
+                        <MessageCircle className="w-4 h-4" />
                       </button>
                       {onDeleteOrder && (
                         <button
@@ -914,7 +871,7 @@ export default function OutstandingCredits({
                           className="p-2 text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors cursor-pointer"
                           title="Delete Order"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       )}
                     </div>
@@ -925,66 +882,66 @@ export default function OutstandingCredits({
               {/* Desktop Table */}
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-xs whitespace-nowrap">
-                  <thead className="bg-gray-50/80 border-b border-gray-200 text-[10px] font-black text-gray-500 uppercase tracking-wider select-none">
+                  <thead className="border-b border-black/10 text-[11px] font-black text-black uppercase tracking-wider select-none">
                     <tr>
-                      <th className="p-3.5">Invoice #</th>
-                      <th className="p-3.5">Customer</th>
-                      <th className="p-3.5">Sale Date</th>
-                      <th className="p-3.5">Settled On</th>
-                      <th className="p-3.5 text-right">Amount</th>
-                      <th className="p-3.5 text-center">Actions</th>
+                      <th className="px-4 py-4">Invoice #</th>
+                      <th className="px-4 py-4">Customer</th>
+                      <th className="px-4 py-4">Sale Date</th>
+                      <th className="px-4 py-4">Settled On</th>
+                      <th className="px-4 py-4 text-right">Amount</th>
+                      <th className="px-4 py-4 text-center">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100">
+                  <tbody className="divide-y divide-black/5">
                     {filteredHistory.map((order) => (
-                      <tr key={order.id} className="hover:bg-gray-50/50 transition-colors">
-                        <td className="p-3.5 font-mono font-bold text-gray-800">
+                      <tr key={order.id} className="hover:bg-brand-tint transition-colors">
+                        <td className="px-4 py-4 font-medium text-black">
                           {order.invoice_number || order.invoice_no || order.invoiceNo || order.order_id || `#INV-${String(order.id).slice(0, 8).toUpperCase()}`}
                         </td>
-                        <td className="p-3.5">
-                          <div className="font-black text-gray-900 text-xs">{order.customer_name}</div>
-                          <div className="text-[10px] text-gray-400 font-semibold">{order.customer_phone || "—"}</div>
+                        <td className="px-4 py-4">
+                          <div className="font-bold text-black text-xs">{order.customer_name || "Guest"}</div>
+                          <div className="font-mono text-[10px] text-black/60 font-bold">{order.customer_phone || "—"}</div>
                         </td>
-                        <td className="p-3.5 text-gray-600 font-semibold">
+                        <td className="px-4 py-4 font-black text-black">
                           {formatDate(order.bill_date || order.created_at)}
                         </td>
-                        <td className="p-3.5">
+                        <td className="px-4 py-4">
                           <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                             Paid on {formatDate(order.credit_paid_at || order.bill_date)}
                           </span>
                         </td>
-                        <td className="p-3.5 text-right font-black text-gray-900 text-sm">
+                        <td className="px-4 py-4 text-right font-black text-gray-900 text-sm">
                           {formatCurrency(calculateOrderTotals(order).total)}
                         </td>
-                        <td className="p-3.5">
+                        <td className="px-4 py-4">
                           <div className="flex items-center justify-center gap-1.5">
                             {onViewInvoice && (
                               <button
                                 type="button"
                                 onClick={() => onViewInvoice(order.id)}
-                                className="p-1.5 rounded-lg text-gray-600 hover:text-black hover:bg-gray-100 transition-colors cursor-pointer"
-                                title="View Invoice"
+                                className="flex items-center justify-center w-8 h-8 bg-black/5 hover:bg-black/10 text-black rounded-lg transition-colors cursor-pointer"
+                                title="View order details"
                               >
-                                <Eye className="w-3.5 h-3.5" />
+                                <Eye className="w-4 h-4" />
                               </button>
                             )}
                             {onPrintInvoice && (
                               <button
                                 type="button"
                                 onClick={() => onPrintInvoice(order.id)}
-                                className="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
+                                className="flex items-center justify-center w-8 h-8 bg-brand/15 hover:bg-brand/30 text-brand-dark rounded-lg transition-colors cursor-pointer"
                                 title="Print Receipt"
                               >
-                                <Printer className="w-3.5 h-3.5" />
+                                <Printer className="w-4 h-4" />
                               </button>
                             )}
                             <button
                               type="button"
                               onClick={() => handleWhatsAppShare(order)}
-                              className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
+                              className="flex items-center justify-center w-8 h-8 bg-[#10B981]/10 hover:bg-[#10B981]/20 text-[#10B981] rounded-lg transition-colors cursor-pointer"
                               title="Share WhatsApp Receipt"
                             >
-                              <MessageCircle className="w-3.5 h-3.5" />
+                              <MessageCircle className="w-4 h-4" />
                             </button>
                             {onDeleteOrder && (
                               <button
@@ -994,10 +951,10 @@ export default function OutstandingCredits({
                                     onDeleteOrder(order.id);
                                   }
                                 }}
-                                className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                className="flex items-center justify-center w-8 h-8 bg-[#FEE2E2] hover:bg-[#FECACA] text-[#DC2626] rounded-lg transition-colors cursor-pointer"
                                 title="Delete Order"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-4 h-4" />
                               </button>
                             )}
                           </div>

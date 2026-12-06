@@ -63,14 +63,14 @@ export default function SettlePaymentModal({ open, title, balance, order, busy, 
             <div className="flex items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-black text-black tracking-tight">Bill Generated</h1>
               {bt && (
-                <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${bt.gstAmount > 0 ? "bg-brand/10 text-brand" : "bg-black/5 text-[#111827]"}`}>
+                <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${bt.gstAmount > 0 ? "bg-brand/10 text-[#111111]" : "bg-black/5 text-[#111827]"}`}>
                   {bt.gstAmount > 0 ? "GST" : "Non-GST"}
                 </span>
               )}
             </div>
-            <p className="text-[11px] font-mono font-bold text-brand mt-0.5">{invoiceNo ? `#${invoiceNo}` : title}</p>
+            <p className="text-sm font-mono font-black tracking-wider text-brand-dark mt-0.5">{invoiceNo ? `#${invoiceNo}` : title}</p>
           </div>
-          <button onClick={onClose} aria-label="Close" className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-500 hover:text-black hover:bg-gray-100 cursor-pointer">
+          <button onClick={onClose} aria-label="Close" className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border border-black/10 bg-white text-black hover:bg-brand hover:border-brand hover:text-white transition-colors cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -79,16 +79,16 @@ export default function SettlePaymentModal({ open, title, balance, order, busy, 
         <div className="bg-white rounded-xl p-4 sm:p-5 border border-black/10 shadow-xs space-y-3">
           <div className="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest border-b border-gray-100 pb-2 flex justify-between items-center">
             <span>Payment Receipt</span>
-            <span className="text-[9px] font-black text-brand bg-black/5 px-2 py-0.5 rounded">Credit · Unpaid</span>
+            <span className="text-[9px] font-black text-[#111111] bg-black/5 px-2 py-0.5 rounded">Credit · Unpaid</span>
           </div>
 
           {bt && (
             <div className="space-y-1.5 pb-2 border-b border-dashed border-gray-200">
               {row("Subtotal", money(bt.subtotal))}
               {bt.manualDiscount > 0 &&
-                row(`Manual Discount${bt.discountType === "PERCENT" && bt.discountValue > 0 ? ` (${bt.discountValue}%)` : ""}`, `-${money(bt.manualDiscount)}`, "text-brand")}
+                row(`Manual Discount${bt.discountType === "PERCENT" && bt.discountValue > 0 ? ` (${bt.discountValue}%)` : ""}`, `-${money(bt.manualDiscount)}`, "text-[#111111]")}
               {bt.couponDiscount > 0 &&
-                row(`Coupon${order?.coupon_code ? ` (${order.coupon_code})` : ""}`, `-${money(bt.couponDiscount)}`, "text-brand")}
+                row(`Coupon${order?.coupon_code ? ` (${order.coupon_code})` : ""}`, `-${money(bt.couponDiscount)}`, "text-[#111111]")}
               {bt.gstAmount > 0 ? (
                 <>
                   {row(bt.taxMode === "exclusive" ? "Taxable Amount (before GST)" : "Taxable Amount", money(bt.taxableAmount))}
@@ -124,7 +124,7 @@ export default function SettlePaymentModal({ open, title, balance, order, busy, 
         </div>
 
         {/* Collect payment */}
-        <div className="rounded-xl p-4 sm:p-5 border border-brand/30 bg-brand/5 space-y-3">
+        <div className="rounded-xl p-4 sm:p-5 border border-[#C9A063]/30 bg-brand/5 space-y-3">
           <div className="text-[10px] font-extrabold text-gray-500 uppercase tracking-widest">
             How is the customer paying {money(balance)}?
           </div>

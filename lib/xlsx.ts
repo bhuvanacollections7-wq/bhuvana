@@ -172,7 +172,7 @@ export function buildXlsxMulti(sheets: XlsxSheet[]): Blob {
       name: "xl/_rels/workbook.xml.rels",
       data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheetRels}<Relationship Id="rId${n + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
     },
-    { name: "xl/styles.xml", data: stylesXml(sheets[0].headerColor || "A4164E") },
+    { name: "xl/styles.xml", data: stylesXml(sheets[0].headerColor || "0B0B0B") },
     ...sheets.map((sh, k) => ({ name: `xl/worksheets/sheet${k + 1}.xml`, data: sheetXml(sh) })),
   ].map((f) => ({ name: f.name, data: enc.encode(f.data) }));
 

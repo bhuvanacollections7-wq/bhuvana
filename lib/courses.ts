@@ -3,7 +3,7 @@ import { Product } from './types';
 export interface CatalogItem {
   id: string;
   name: string;
-  category: 'BLOUSE ONLY' | 'SALWAR ONLY' | 'BASICS' | 'DIPLOMA' | 'FASHION DESIGNING DIPLOMA';
+  category: string;
   price: number;
   unit: 'Pattern';
   duration: string;
