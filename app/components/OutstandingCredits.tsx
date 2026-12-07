@@ -515,7 +515,7 @@ export default function OutstandingCredits({
             onClick={downloadCsv}
             className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border-2 border-brand bg-white px-4 py-2.5 text-[11px] font-black uppercase tracking-wider text-brand hover:bg-brand/10 transition-colors cursor-pointer"
           >
-            <Download className="w-4 h-4" /> Download CSV
+            <Download className="w-4 h-4" /> Export CSV
           </button>
         </div>
       </div>
