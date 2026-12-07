@@ -130,7 +130,6 @@ export async function createProduct(data: {
   purchase_price?: number;
   item_type?: 'product' | 'service';
   barcode?: string | null;
-  name_ta?: string | null;
   variants?: ProductVariant[];
   show_in_billing?: boolean;
 }): Promise<Product> {

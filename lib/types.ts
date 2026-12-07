@@ -31,7 +31,6 @@ export type Product = {
   image_url?: string | null;
 
   // Extra catalog details
-  name_ta?: string | null; // Tamil name
   variants?: ProductVariant[]; // sizes / colours; product stock = sum of variant stock
   show_in_billing?: boolean; // false hides it from the billing panel (still listed in Inventory)
 };

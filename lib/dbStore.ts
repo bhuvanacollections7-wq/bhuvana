@@ -24,7 +24,6 @@ import {
 // Columns added by supabase_product_details_migration.sql. Until that script is
 // run, writes retry without them so saving a product never fails.
 const PRODUCT_EXTRA_COLUMNS = [
-  'name_ta',
   'variants',
   'show_in_billing',
   'barcode',
@@ -56,7 +55,6 @@ const parseVariants = (raw: unknown): ProductVariant[] => {
 
 const productExtras = (p: any) => ({
   barcode: p.barcode || null,
-  name_ta: p.name_ta || null,
   variants: parseVariants(p.variants),
   show_in_billing: p.show_in_billing !== false,
 });
@@ -578,7 +576,6 @@ export const dbStore = {
     purchase_price?: number;
     item_type?: 'product' | 'service';
     barcode?: string | null;
-    name_ta?: string | null;
     variants?: ProductVariant[];
     show_in_billing?: boolean;
   }): Promise<Product> {
@@ -605,7 +602,6 @@ export const dbStore = {
           item_type: input.item_type || 'product',
           is_active: true,
           barcode: input.barcode || null,
-          name_ta: input.name_ta || null,
           variants: input.variants || [],
           show_in_billing: input.show_in_billing !== false,
         };
@@ -701,7 +697,6 @@ export const dbStore = {
         if (patch.purchase_price !== undefined) payload.purchase_price = patch.purchase_price;
         if (patch.is_active !== undefined) payload.is_active = patch.is_active;
         if (patch.barcode !== undefined) payload.barcode = patch.barcode;
-        if (patch.name_ta !== undefined) payload.name_ta = patch.name_ta;
         if (patch.variants !== undefined) payload.variants = patch.variants;
         if (patch.show_in_billing !== undefined) payload.show_in_billing = patch.show_in_billing;
 

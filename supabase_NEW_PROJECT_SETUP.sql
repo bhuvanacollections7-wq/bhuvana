@@ -93,7 +93,6 @@ CREATE TABLE IF NOT EXISTS public.products (
   item_type       TEXT NOT NULL DEFAULT 'service',
   barcode         TEXT,
   image_url       TEXT,
-  name_ta         TEXT,
   variants        JSONB   NOT NULL DEFAULT '[]'::jsonb,
   show_in_billing BOOLEAN NOT NULL DEFAULT true,
   is_active       BOOLEAN NOT NULL DEFAULT true,

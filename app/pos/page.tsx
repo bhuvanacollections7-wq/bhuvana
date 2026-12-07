@@ -211,7 +211,6 @@ type CatalogItem = {
   purchasePrice?: number;
   itemType?: 'product' | 'service';
   unitLabel?: string;
-  nameTa?: string;
   variants?: ProductVariant[];
   showInBilling?: boolean;
   createdAt?: string;
@@ -817,7 +816,6 @@ export default function POSBilling() {
       purchasePrice: p.purchase_price !== undefined ? Number(p.purchase_price) : undefined,
       itemType: p.item_type || 'service',
       unitLabel: p.unit_label || undefined,
-      nameTa: p.name_ta || undefined,
       variants: p.variants && p.variants.length ? p.variants : undefined,
       showInBilling: p.show_in_billing !== false,
       createdAt: p.created_at || undefined,
@@ -944,7 +942,6 @@ export default function POSBilling() {
   const [newCatGst, setNewCatGst] = useState<number | "">(5);
   const [newCatHsn, setNewCatHsn] = useState<string>("");
   const [newCatCategory, setNewCatCategory] = useState<string>("");
-  const [newCatNameTa, setNewCatNameTa] = useState<string>("");
   const [newCatBarcode, setNewCatBarcode] = useState<string>("");
   const [newCatLowStock, setNewCatLowStock] = useState<number | "">(0);
   const [newCatCost, setNewCatCost] = useState<number | "">("");
@@ -1315,7 +1312,6 @@ export default function POSBilling() {
     setNewCatGst(5);
     setNewCatHsn("");
     setNewCatCategory("");
-    setNewCatNameTa("");
     setNewCatBarcode("");
     setNewCatLowStock(0);
     setNewCatCost("");
@@ -1333,7 +1329,6 @@ export default function POSBilling() {
     setNewCatGst(typeof catItem.gstRate === "number" ? catItem.gstRate : 18);
     setNewCatHsn(catItem.hsnCode || "");
     setNewCatCategory(catItem.category || "");
-    setNewCatNameTa(catItem.nameTa || "");
     setNewCatBarcode(catItem.barcode || "");
     setNewCatLowStock(catItem.lowStockAlert ?? 0);
     setNewCatCost(catItem.purchasePrice ? catItem.purchasePrice : "");
@@ -1542,7 +1537,6 @@ export default function POSBilling() {
       stock_quantity: stockQty,
       low_stock_alert: newCatHasVariants ? 0 : Math.max(0, Math.floor(Number(newCatLowStock) || 0)),
       barcode: newCatBarcode.trim() || null,
-      name_ta: newCatNameTa.trim() || null,
       variants,
       show_in_billing: newCatShowInBilling,
     };
@@ -3506,7 +3500,6 @@ export default function POSBilling() {
         p.name.toLowerCase().includes(q) ||
         (p.desc || "").toLowerCase().includes(q) ||
         (p.hsnCode || "").toLowerCase().includes(q) ||
-        (p.nameTa || "").toLowerCase().includes(q) ||
         (p.barcode || "").toLowerCase().includes(q) ||
         (p.sku || "").toLowerCase().includes(q) ||
         (p.category || "").toLowerCase().includes(q)
@@ -3940,7 +3933,6 @@ export default function POSBilling() {
       return [
         i + 1,
         p.name,
-        p.nameTa || "",
         p.category || "General",
         p.desc || "",
         p.sku || "",
@@ -3981,9 +3973,9 @@ export default function POSBilling() {
     const blob = buildXlsxMulti([
       {
         sheetName: "Products",
-        headers: ["#", "Product Name", "Tamil Name", "Category", "Description", "SKU", "Barcode", "Sizes / Colours", "Selling Price (₹)", "Cost Price (₹)", "Stock", "Low Stock Alert", "Status", "Stock Value (₹)", "Stock Cost (₹)", "Billing Panel", "Added On", "Product ID"],
+        headers: ["#", "Product Name", "Category", "Description", "SKU", "Barcode", "Sizes / Colours", "Selling Price (₹)", "Cost Price (₹)", "Stock", "Low Stock Alert", "Status", "Stock Value (₹)", "Stock Cost (₹)", "Billing Panel", "Added On", "Product ID"],
         rows: productRows,
-        widths: [5, 30, 20, 16, 30, 16, 18, 24, 17, 15, 9, 16, 14, 16, 15, 14, 13, 38],
+        widths: [5, 30, 16, 30, 16, 18, 24, 17, 15, 9, 16, 14, 16, 15, 14, 13, 38],
       },
       {
         sheetName: "Sizes & Colours",
@@ -5323,7 +5315,7 @@ export default function POSBilling() {
                                           (activeCategory === "ALL" ||
                                             (c.category || "General") ===
                                               activeCategory) &&
-                                          [c.name, c.nameTa, c.barcode].some((f) =>
+                                          [c.name, c.barcode].some((f) =>
                                             (f || "")
                                               .toLowerCase()
                                               .includes(catalogSearch.trim().toLowerCase()),
@@ -5375,11 +5367,6 @@ export default function POSBilling() {
                                                 {catItem.desc && (
                                                   <span className="text-[10px] font-semibold uppercase tracking-wider text-[#000000] mt-0.5">
                                                     {catItem.desc}
-                                                  </span>
-                                                )}
-                                                {catItem.nameTa && (
-                                                  <span className="text-[10px] font-semibold text-[#000000]/60 mt-0.5">
-                                                    {catItem.nameTa}
                                                   </span>
                                                 )}
                                                 {catItem.price !==
