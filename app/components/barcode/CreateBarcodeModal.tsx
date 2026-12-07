@@ -6,7 +6,6 @@ import {
   X,
   Settings,
   Plus,
-  Trash2,
   Printer,
   Sparkles,
   Info,
@@ -240,10 +239,25 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
     const variantId = selectedProduct.variantId ?? null
     const alreadyInQueue = queue.some((it) => it.productId === baseId && (it.variantId ?? null) === variantId)
     if (alreadyInQueue) {
-      setStatusMessage({
-        type: 'error',
-        text: `This item (${selectedProduct.name}) is already added in the queue.`,
-      })
+      // The queue itself is read-only: changes are made above and applied here.
+      setQueue((prev) =>
+        prev.map((it) =>
+          it.productId === baseId && (it.variantId ?? null) === variantId
+            ? {
+                ...it,
+                barcodeValue: itemCode.trim().toUpperCase(),
+                noOfLabels: finalLabels,
+                header: header.trim(),
+                line1: line1.trim(),
+                line2: line2.trim(),
+                line3: line3.trim(),
+                line4: line4.trim(),
+              }
+            : it
+        )
+      )
+      setStatusMessage({ type: 'success', text: `${selectedProduct.name} updated in the print queue.` })
+      setNoOfLabels('1')
       return
     }
 
@@ -270,10 +284,6 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
 
     // Reset some inputs for rapid entry
     setNoOfLabels('1')
-  }
-
-  const handleRemoveQueueItem = (id: string) => {
-    setQueue((prev) => prev.filter((it) => it.id !== id))
   }
 
   const handleUpdateQueueItem = (
@@ -1037,38 +1047,20 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
                             </div>
                             <div className="flex items-center gap-1.5">
                               <span className="hidden sm:inline text-[9px] font-black uppercase tracking-wider text-black/40">Labels</span>
-                              <input
-                                type="text"
-                                inputMode="numeric"
-                                pattern="[0-9]*"
-                                placeholder="1"
-                                value={item.noOfLabels === 0 || (item.noOfLabels as unknown) === '' ? '' : item.noOfLabels}
-                                onChange={(e) => {
-                                  const clean = e.target.value.replace(/[^0-9]/g, '')
-                                  handleUpdateQueueItem(item.id, 'noOfLabels', clean === '' ? ('' as unknown as number) : (parseInt(clean, 10) || 0))
-                                }}
-                                className="w-14 h-8 rounded-lg border border-[#C9A063]/50 bg-brand-soft text-center text-xs font-black text-black outline-none focus:border-brand"
-                              />
+                              <span className="flex w-14 h-8 items-center justify-center rounded-lg border border-[#C9A063]/50 bg-brand-soft text-xs font-black text-black">
+                                {item.noOfLabels || 1}
+                              </span>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveQueueItem(item.id)}
-                              aria-label="Remove"
-                              className="w-8 h-8 shrink-0 rounded-lg text-black/35 hover:text-red-600 hover:bg-red-50 flex items-center justify-center transition-colors cursor-pointer"
-                            >
-                              <Trash2 size={14} />
-                            </button>
                           </div>
                           <div className="mt-2.5 grid grid-cols-2 gap-2 pl-7 sm:grid-cols-5">
                             {(['header', 'line1', 'line2', 'line3', 'line4'] as const).map((k) => (
-                              <input
+                              <div
                                 key={k}
-                                type="text"
-                                value={item[k]}
-                                placeholder={k === 'header' ? 'Header' : `Line ${k.slice(-1)}`}
-                                onChange={(e) => handleUpdateQueueItem(item.id, k, e.target.value)}
-                                className="h-8 min-w-0 rounded-lg border border-black/10 bg-white px-2 text-[11px] font-semibold text-black outline-none placeholder:text-black/30 focus:border-[#C9A063]"
-                              />
+                                title={item[k] || undefined}
+                                className={`flex h-8 min-w-0 items-center truncate rounded-lg border border-black/5 bg-black/[0.03] px-2 text-[11px] font-semibold select-none ${item[k] ? 'text-black' : 'text-black/30'}`}
+                              >
+                                <span className="truncate">{item[k] || (k === 'header' ? 'Header' : `Line ${k.slice(-1)}`)}</span>
+                              </div>
                             ))}
                           </div>
                         </div>

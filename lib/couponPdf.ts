@@ -1,22 +1,29 @@
-/** Premium black-and-gold coupon ticket PDF, shared by the public coupon page. Uses only built-in PDF fonts (no ₹ glyph, so "Rs."). */
+/** Premium dark coupon ticket PDF in the shop's theme colour, shared by the public coupon page. Uses only built-in PDF fonts (no ₹ glyph, so "Rs."). */
 
 export type CouponShop = { name: string; phone: string; address: string; instagram: string };
 export type CouponPdfData = { code: string; percentage: number; minOrder: number; expiry: string | null; personal: boolean };
 
+import { normalizeHex, shadeHex, DEFAULT_CARD_COLOR } from "./shopTheme";
+
 const PAGE = "#050505";
 const INK = "#0E0E0E";
 const PANEL = "#000000";
-const GOLD = "#C9A063";
-const GOLD_DEEP = "var(--brand)";
-const GOLD_SOFT = "#E9CC8E";
 const MUTED = "#A1A1AA";
+// Accent colours, set from the theme colour each time a PDF is built.
+let GOLD = "#E6809F"; // accent lines and labels
+let GOLD_DEEP = DEFAULT_CARD_COLOR; // the theme colour itself
+let GOLD_SOFT = "#F8D3DF"; // light highlight text
 
 const fmtDate = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
 const inr = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 0 });
 
 /** Draws the coupon as a vector PDF ticket (210 × 105 mm). `logo` is a JPEG/PNG data URL or null. */
-export function buildCouponPdf(JsPDF: typeof import("jspdf").jsPDF, shop: CouponShop, c: CouponPdfData, customerName: string, logo: string | null) {
+export function buildCouponPdf(JsPDF: typeof import("jspdf").jsPDF, shop: CouponShop, c: CouponPdfData, customerName: string, logo: string | null, themeColor?: string) {
+  const brand = normalizeHex(themeColor || "") || DEFAULT_CARD_COLOR;
+  GOLD = shadeHex(brand, 0.45);
+  GOLD_DEEP = brand;
+  GOLD_SOFT = shadeHex(brand, 0.8);
   const doc = new JsPDF({ orientation: "landscape", unit: "mm", format: [210, 105] });
   const W = 210;
   const H = 105;
@@ -54,7 +61,7 @@ export function buildCouponPdf(JsPDF: typeof import("jspdf").jsPDF, shop: Coupon
 
   const cx = 6 + panelW / 2;
   if (logo) {
-    doc.setFillColor("#000000");
+    doc.setFillColor("#FFFFFF");
     doc.circle(cx, 36, 20.5, "F");
     doc.addImage(logo, "JPEG", cx - 14, 22, 28, 28);
     doc.setDrawColor(GOLD);
@@ -130,7 +137,7 @@ export function buildCouponPdf(JsPDF: typeof import("jspdf").jsPDF, shop: Coupon
   doc.setLineDashPattern([], 0);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(6.5);
-  doc.setTextColor(GOLD_DEEP);
+  doc.setTextColor(GOLD);
   doc.text("PRIVILEGE CODE", x0 + 5, 62.3, { charSpace: 0.7 });
   doc.setFont("courier", "bold");
   doc.setFontSize(17);
