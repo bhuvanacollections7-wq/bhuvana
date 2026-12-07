@@ -18,13 +18,12 @@ import {
   Calendar,
   Clock,
   ArrowUpDown,
-  RefreshCw,
 } from "lucide-react";
 import { OrderWithRelations } from "@/lib/types";
 import { markCreditOrderPaid, updateCreditDueDate } from "@/app/pos/actions";
 
 import { ORDER_STATUS, STATUS } from "@/lib/orderStatus";
-import { normalizeOrder, waLink } from "@/lib/normalizeOrder";
+import { normalizeOrder, waLink, formatDDMMYYYY } from "@/lib/normalizeOrder";
 import { formatINR } from "@/lib/money";
 import { BRAND_EN } from "@/lib/brand";
 import { supabase } from "@/lib/supabaseClient";
@@ -353,6 +352,52 @@ export default function OutstandingCredits({
     window.open(link, "_blank", "noopener,noreferrer");
   };
 
+  // Downloads the bills listed on screen, so the tab, search and period filters apply.
+  const downloadCsv = () => {
+    const isHistory = activeTab === "history";
+    const list: any[] = isHistory ? filteredHistory : filteredOutstanding;
+    if (list.length === 0) {
+      toast.error("No credit bills to download for these filters");
+      return;
+    }
+    // A leading = stops Excel from rewriting phone numbers as 9.8E+9.
+    const asText = (v: string) => (/^\d+$/.test(v) ? `="${v}"` : v);
+    const dateText = (v: string | null | undefined) => (v ? formatDDMMYYYY(v) : "");
+    const headers = [
+      "Invoice No", "Sale Date", "Customer Name", "Phone", "Address", "Items",
+      "Bill Amount", "Amount Paid", "Balance", "Due Date", "Days Overdue", "Status", "Paid On",
+    ];
+    const rows = list.map((o) => {
+      const totals = calculateOrderTotals(o);
+      const overdueDays = isHistory ? 0 : Math.max(0, o.daysOverdue || 0);
+      return [
+        o.invoice_number || o.invoice_no || o.invoiceNo || o.order_id || `INV-${String(o.id).slice(0, 8).toUpperCase()}`,
+        dateText(o.bill_date || o.created_at),
+        o.customer_name || "",
+        asText(o.customer_phone || ""),
+        o.customer_address || "",
+        (o.items || []).map((it: any) => `${it.name} x ${it.quantity}`).join("; "),
+        totals.total.toFixed(2),
+        totals.paid.toFixed(2),
+        totals.balance.toFixed(2),
+        dateText(o.credit_due_date || o.due_date),
+        overdueDays || "",
+        isHistory ? "Settled" : overdueDays > 0 ? "Overdue" : "Outstanding",
+        isHistory ? dateText(o.credit_paid_at) : "",
+      ];
+    });
+    const csv = [headers, ...rows]
+      .map((row) => row.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","))
+      .join("\r\n");
+    // The byte-order mark makes Excel read non-English names correctly.
+    const url = URL.createObjectURL(new Blob([String.fromCharCode(0xfeff) + csv], { type: "text/csv;charset=utf-8;" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${isHistory ? "Settled" : "Outstanding"}_Credits_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   // KPI Card Config
   const kpiCards = [
     {
@@ -465,14 +510,13 @@ export default function OutstandingCredits({
             </label>
           </div>
 
-          {onOrdersUpdated && (
-            <button
-              onClick={() => onOrdersUpdated()}
-              className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border-2 border-brand bg-white px-4 py-2.5 text-[11px] font-black uppercase tracking-wider text-brand hover:bg-brand/10 transition-colors cursor-pointer"
-            >
-              <RefreshCw className="w-4 h-4" /> Refresh
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={downloadCsv}
+            className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border-2 border-brand bg-white px-4 py-2.5 text-[11px] font-black uppercase tracking-wider text-brand hover:bg-brand/10 transition-colors cursor-pointer"
+          >
+            <Download className="w-4 h-4" /> Download CSV
+          </button>
         </div>
       </div>
 

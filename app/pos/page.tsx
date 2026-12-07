@@ -3917,71 +3917,45 @@ export default function POSBilling() {
       return;
     }
     const r2 = (n: number) => Math.round(n * 100) / 100;
-    const priceCell = (p: CatalogItem, kind: "price" | "cost") => {
-      const { min, max } = productRange(p, kind);
-      return min === max ? min : `${min} - ${max}`;
-    };
     const statusOf = (stock: number, low: boolean) =>
       stock <= 0 ? "Out of stock" : low ? "Low stock" : "In stock";
 
-    const productRows: XlsxCell[][] = inventoryProducts.map((p, i) => {
-      const variants = p.variants || [];
-      const stock = Number(p.stockQuantity ?? 0);
-      const costValue = variants.length
-        ? variants.reduce((n, v) => n + Math.max(0, v.stock) * variantCost(p, v), 0)
-        : Math.max(0, stock) * Number(p.purchasePrice ?? 0);
-      return [
-        i + 1,
-        p.name,
-        p.category || "General",
-        p.desc || "",
-        p.sku || "",
-        p.barcode || "",
-        variants.map((v) => v.name).join(", "),
-        priceCell(p, "price"),
-        priceCell(p, "cost"),
-        stock,
-        stockLimitOf(p),
-        statusOf(stock, isLowStock(p)),
-        r2(productStockValue(p)),
-        r2(costValue),
-        p.showInBilling === false ? "Hidden" : "Visible",
-        p.createdAt ? new Date(p.createdAt).toLocaleDateString("en-GB") : "",
-        p.id,
-      ];
-    });
-
-    const variantRows: XlsxCell[][] = inventoryProducts.flatMap((p) =>
-      (p.variants || []).map((v) => {
-        const limit = (v.lowStockAlert ?? 0) > 0 ? (v.lowStockAlert as number) : stockLimitOf(p);
+    // One row per product; a product with sizes / colours gets a separate row for each of them.
+    const productRows: XlsxCell[][] = inventoryProducts.flatMap((p, i) => {
+      const variants: (ProductVariant | null)[] = p.variants && p.variants.length > 0 ? p.variants : [null];
+      return variants.map((v) => {
+        const price = v ? variantPrice(p, v) : Number(p.price ?? 0);
+        const cost = v ? variantCost(p, v) : Number(p.purchasePrice ?? 0);
+        const stock = Number((v ? v.stock : p.stockQuantity) ?? 0);
+        const limit = v && Number(v.lowStockAlert) > 0 ? Number(v.lowStockAlert) : stockLimitOf(p);
         return [
+          i + 1,
           p.name,
-          v.name,
+          v ? v.name : "",
           p.category || "General",
-          v.barcode || "",
-          variantPrice(p, v),
-          variantCost(p, v),
-          v.stock,
+          p.desc || "",
+          p.sku || "",
+          (v ? v.barcode : p.barcode) || "",
+          price,
+          cost,
+          stock,
           limit,
-          statusOf(v.stock, v.stock <= limit),
-          r2(Math.max(0, v.stock) * variantPrice(p, v)),
-          r2(Math.max(0, v.stock) * variantCost(p, v)),
+          statusOf(stock, v ? stock <= limit : isLowStock(p)),
+          r2(Math.max(0, stock) * price),
+          r2(Math.max(0, stock) * cost),
+          p.showInBilling === false ? "Hidden" : "Visible",
+          p.createdAt ? new Date(p.createdAt).toLocaleDateString("en-GB") : "",
+          p.id,
         ];
-      }),
-    );
+      });
+    });
 
     const blob = buildXlsxMulti([
       {
         sheetName: "Products",
-        headers: ["#", "Product Name", "Category", "Description", "SKU", "Barcode", "Sizes / Colours", "Selling Price (₹)", "Cost Price (₹)", "Stock", "Low Stock Alert", "Status", "Stock Value (₹)", "Stock Cost (₹)", "Billing Panel", "Added On", "Product ID"],
+        headers: ["#", "Product Name", "Size / Colour", "Category", "Description", "SKU", "Barcode", "Selling Price (₹)", "Cost Price (₹)", "Stock", "Low Stock Alert", "Status", "Stock Value (₹)", "Stock Cost (₹)", "Billing Panel", "Added On", "Product ID"],
         rows: productRows,
-        widths: [5, 30, 16, 30, 16, 18, 24, 17, 15, 9, 16, 14, 16, 15, 14, 13, 38],
-      },
-      {
-        sheetName: "Sizes & Colours",
-        headers: ["Product Name", "Size / Colour", "Category", "Barcode", "Selling Price (₹)", "Cost Price (₹)", "Stock", "Low Stock Alert", "Status", "Stock Value (₹)", "Stock Cost (₹)"],
-        rows: variantRows,
-        widths: [30, 18, 16, 18, 17, 15, 9, 16, 14, 16, 15],
+        widths: [5, 30, 18, 16, 30, 16, 18, 17, 15, 9, 16, 14, 16, 15, 14, 13, 38],
       },
     ]);
     const url = URL.createObjectURL(blob);
