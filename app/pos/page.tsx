@@ -9304,7 +9304,7 @@ export default function POSBilling() {
                   <table className="w-full text-left border-collapse min-w-[1000px]">
                     <thead className="border-b border-black/10 select-none">
                       <tr>
-                        {["Product", "Category", "Stock", "Cost / Price", "Stock Value", "Status"].map((h, i) => (
+                        {["Product", "Category", "Stock", "Selling Price", "Stock Value", "Status"].map((h, i) => (
                           <th key={h} className={`px-4 py-4 text-[11px] font-black text-black uppercase tracking-wider ${i >= 2 && i <= 4 ? "text-right" : ""}`}>{h}</th>
                         ))}
                         <th className="px-4 py-4 text-[11px] font-black text-black uppercase tracking-wider text-right">Actions</th>
