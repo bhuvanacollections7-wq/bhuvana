@@ -70,8 +70,6 @@ import {
   Bell,
   BarChart3,
   CheckCircle2,
-  UserCheck,
-  ClipboardList,
 } from "lucide-react";
 import {
   verifyPasscode,
