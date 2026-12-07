@@ -174,7 +174,8 @@ export const dbStore = {
           .from('categories')
           .select('*')
           .eq('is_active', true)
-          .order('sort_order', { ascending: true });
+          .order('sort_order', { ascending: true })
+          .order('created_at', { ascending: true });
 
         if (!error && data && data.length > 0) {
           return data.map((c: any) => ({
@@ -303,6 +304,8 @@ export const dbStore = {
           .from('products')
           .select('*')
           .eq('is_active', true)
+          // Listed in the order they were added: first added on top, newest last.
+          .order('created_at', { ascending: true })
           .order('name', { ascending: true });
 
         if (!error && data) {
@@ -353,7 +356,7 @@ export const dbStore = {
 
     // Local SQL fallback (dev / offline)
     try {
-      const rows = await sql`SELECT * FROM products ORDER BY name ASC`;
+      const rows = await sql`SELECT * FROM products ORDER BY created_at ASC, name ASC`;
       if ((rows as any[]).length > 0) {
         return (rows as Product[]).filter(p => !isPseudo(p.name));
       }

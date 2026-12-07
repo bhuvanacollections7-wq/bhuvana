@@ -214,6 +214,7 @@ type CatalogItem = {
   nameTa?: string;
   variants?: ProductVariant[];
   showInBilling?: boolean;
+  createdAt?: string;
   variantName?: string; // set on billing-only entries expanded from a variant
   baseId?: string; // billing-only entries: the catalog id of the parent product
 };
@@ -720,8 +721,8 @@ export default function POSBilling() {
   const [expenseSortOrder, setExpenseSortOrder] = useState<"asc" | "desc">("desc");
 
   const [inventorySortField, setInventorySortField] = useState<
-    "name" | "price" | "gst"
-  >("name");
+    "added" | "name" | "price" | "gst"
+  >("added"); // "added" keeps the order products were created in
   const [inventorySortOrder, setInventorySortOrder] = useState<"asc" | "desc">("asc");
 
   const [orderSortField, setOrderSortField] = useState<
@@ -819,6 +820,7 @@ export default function POSBilling() {
       nameTa: p.name_ta || undefined,
       variants: p.variants && p.variants.length ? p.variants : undefined,
       showInBilling: p.show_in_billing !== false,
+      createdAt: p.created_at || undefined,
     };
   };
 
@@ -3914,47 +3916,88 @@ export default function POSBilling() {
     }
   };
 
-  const exportInventoryCSV = () => {
+  // Excel workbook with every product detail, in the order the products were added.
+  // Sheet 1: one row per product. Sheet 2: one row per size / colour.
+  const exportInventoryExcel = () => {
     if (inventoryProducts.length === 0) {
       alert("No products in inventory to export.");
       return;
     }
-    const headers = [
-      "Product ID",
-      "Name",
-      "Description",
-      "Category",
-      "Price",
-    ];
-    const rows = inventoryProducts.map((p) => [
-      p.id,
-      p.name,
-      p.desc || "",
-      p.category || "",
-      p.price ?? "",
-    ]);
-    const csv = [headers, ...rows]
-      .map((row) =>
-        row
-          .map((v) => {
-            const s = String(v ?? "");
-            return `"${s.replace(/"/g, '""')}"`;
-          })
-          .join(","),
-      )
-      .join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute(
-      "download",
-      `Inventory_${new Date().toISOString().split("T")[0]}.csv`,
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    const priceCell = (p: CatalogItem, kind: "price" | "cost") => {
+      const { min, max } = productRange(p, kind);
+      return min === max ? min : `${min} - ${max}`;
+    };
+    const statusOf = (stock: number, low: boolean) =>
+      stock <= 0 ? "Out of stock" : low ? "Low stock" : "In stock";
+
+    const productRows: XlsxCell[][] = inventoryProducts.map((p, i) => {
+      const variants = p.variants || [];
+      const stock = Number(p.stockQuantity ?? 0);
+      const costValue = variants.length
+        ? variants.reduce((n, v) => n + Math.max(0, v.stock) * variantCost(p, v), 0)
+        : Math.max(0, stock) * Number(p.purchasePrice ?? 0);
+      return [
+        i + 1,
+        p.name,
+        p.nameTa || "",
+        p.category || "General",
+        p.desc || "",
+        p.sku || "",
+        p.barcode || "",
+        variants.map((v) => v.name).join(", "),
+        priceCell(p, "price"),
+        priceCell(p, "cost"),
+        stock,
+        stockLimitOf(p),
+        statusOf(stock, isLowStock(p)),
+        r2(productStockValue(p)),
+        r2(costValue),
+        p.showInBilling === false ? "Hidden" : "Visible",
+        p.createdAt ? new Date(p.createdAt).toLocaleDateString("en-GB") : "",
+        p.id,
+      ];
+    });
+
+    const variantRows: XlsxCell[][] = inventoryProducts.flatMap((p) =>
+      (p.variants || []).map((v) => {
+        const limit = (v.lowStockAlert ?? 0) > 0 ? (v.lowStockAlert as number) : stockLimitOf(p);
+        return [
+          p.name,
+          v.name,
+          p.category || "General",
+          v.barcode || "",
+          variantPrice(p, v),
+          variantCost(p, v),
+          v.stock,
+          limit,
+          statusOf(v.stock, v.stock <= limit),
+          r2(Math.max(0, v.stock) * variantPrice(p, v)),
+          r2(Math.max(0, v.stock) * variantCost(p, v)),
+        ];
+      }),
     );
-    link.style.visibility = "hidden";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+
+    const blob = buildXlsxMulti([
+      {
+        sheetName: "Products",
+        headers: ["#", "Product Name", "Tamil Name", "Category", "Description", "SKU", "Barcode", "Sizes / Colours", "Selling Price (₹)", "Cost Price (₹)", "Stock", "Low Stock Alert", "Status", "Stock Value (₹)", "Stock Cost (₹)", "Billing Panel", "Added On", "Product ID"],
+        rows: productRows,
+        widths: [5, 30, 20, 16, 30, 16, 18, 24, 17, 15, 9, 16, 14, 16, 15, 14, 13, 38],
+      },
+      {
+        sheetName: "Sizes & Colours",
+        headers: ["Product Name", "Size / Colour", "Category", "Barcode", "Selling Price (₹)", "Cost Price (₹)", "Stock", "Low Stock Alert", "Status", "Stock Value (₹)", "Stock Cost (₹)"],
+        rows: variantRows,
+        widths: [30, 18, 16, 18, 17, 15, 9, 16, 14, 16, 15],
+      },
+    ]);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Inventory_${new Date().toISOString().split("T")[0]}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -9088,10 +9131,10 @@ export default function POSBilling() {
                   {inventoryView === "products" && (
                     <>
                       <button
-                        onClick={exportInventoryCSV}
+                        onClick={exportInventoryExcel}
                         className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border-2 border-brand bg-white px-4 py-2.5 text-[11px] font-black uppercase tracking-wider text-brand hover:bg-brand/10 transition-colors cursor-pointer"
                       >
-                        <Download className="w-4 h-4" /> Export CSV
+                        <Download className="w-4 h-4" /> Export Excel
                       </button>
                       <button
                         onClick={() => {
