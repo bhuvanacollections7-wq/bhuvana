@@ -3943,8 +3943,6 @@ export default function POSBilling() {
           r2(Math.max(0, stock) * price),
           r2(Math.max(0, stock) * cost),
           p.showInBilling === false ? "Hidden" : "Visible",
-          p.createdAt ? new Date(p.createdAt).toLocaleDateString("en-GB") : "",
-          p.id,
         ];
       });
     });
@@ -3952,9 +3950,9 @@ export default function POSBilling() {
     const blob = buildXlsxMulti([
       {
         sheetName: "Products",
-        headers: ["#", "Product Name", "Size / Colour", "Category", "Description", "Barcode", "Selling Price (₹)", "Cost Price (₹)", "Stock", "Low Stock Alert", "Status", "Stock Value (₹)", "Stock Cost (₹)", "Billing Panel", "Added On", "Product ID"],
+        headers: ["#", "Product Name", "Size / Colour", "Category", "Description", "Barcode", "Selling Price (₹)", "Cost Price (₹)", "Stock", "Low Stock Alert", "Status", "Stock Value (₹)", "Stock Cost (₹)", "Billing Panel"],
         rows: productRows,
-        widths: [5, 30, 18, 16, 30, 18, 17, 15, 9, 16, 14, 16, 15, 14, 13, 38],
+        widths: [5, 30, 18, 16, 30, 18, 17, 15, 9, 16, 14, 16, 15, 14],
       },
     ]);
     const url = URL.createObjectURL(blob);
