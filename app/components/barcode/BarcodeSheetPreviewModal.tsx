@@ -141,12 +141,12 @@ export const BarcodeSheetPreviewModal: React.FC<BarcodeSheetPreviewModalProps> =
                   const top: L[] = label.header
                     ? [{ key: 'h', text: label.header, size: fs(0.075, 8), cls: 'font-black uppercase tracking-[0.06em] text-black' }]
                     : []
-                  const codeLine: L = { key: 'c', text: label.barcodeValue, size: fs(0.068, 7), cls: 'font-semibold tracking-[0.18em] text-black/80' }
+                  const codeLine: L = { key: 'c', text: label.barcodeValue, size: fs(0.068, 7), cls: 'font-semibold tracking-[0.18em] text-black' }
                   const below: L[] = []
                   if (label.line1) below.push({ key: 'l1', text: label.line1, size: fs(0.075, 7.5), cls: 'font-bold text-black' })
-                  if (label.line2) below.push({ key: 'l2', text: label.line2, size: fs(0.066, 7), cls: 'font-semibold text-black/60' })
+                  if (label.line2) below.push({ key: 'l2', text: label.line2, size: fs(0.066, 7), cls: 'font-semibold text-black' })
                   if (label.line3) below.push({ key: 'l3', text: label.line3, size: fs(0.08, 8), cls: 'font-black text-black' })
-                  if (label.line4) below.push({ key: 'l4', text: label.line4, size: fs(0.062, 6.5), cls: 'font-medium text-black/55' })
+                  if (label.line4) below.push({ key: 'l4', text: label.line4, size: fs(0.062, 6.5), cls: 'font-medium text-black' })
                   const lineH = (l: L) => Math.ceil(l.size * 1.2)
                   const padY = Math.max(6, Math.round(cardHeightPx * 0.06))
                   const padX = Math.max(8, Math.round(cardWidthPx * 0.05))

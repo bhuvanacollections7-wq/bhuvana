@@ -234,11 +234,16 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
     const parsedLabels = parseInt(noOfLabels.trim(), 10)
     const finalLabels = !isNaN(parsedLabels) && parsedLabels > 0 ? parsedLabels : 1
 
+    // Scroll the queue so the row just added / updated is in view.
+    const showQueueRow = (id: string) =>
+      setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60)
+
     // Check if already present in the current queue
     const baseId = selectedProduct.productId ?? selectedProduct.id
     const variantId = selectedProduct.variantId ?? null
-    const alreadyInQueue = queue.some((it) => it.productId === baseId && (it.variantId ?? null) === variantId)
-    if (alreadyInQueue) {
+    const existingRow = queue.find((it) => it.productId === baseId && (it.variantId ?? null) === variantId)
+    if (existingRow) {
+      showQueueRow(existingRow.id)
       // The queue itself is read-only: changes are made above and applied here.
       setQueue((prev) =>
         prev.map((it) =>
@@ -281,6 +286,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
 
     setQueue((prev) => [...prev, newItem])
     setStatusMessage(null)
+    showQueueRow(newItem.id)
 
     // Reset some inputs for rapid entry
     setNoOfLabels('1')
@@ -537,7 +543,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
               text-overflow: ellipsis;
               max-width: 98%;
               margin-top: 0.3mm;
-              color: #111;
+              color: #000;
               line-height: 1.1;
             }
             .barcode-box {
@@ -574,7 +580,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
             .extra {
               font-size: ${tagFontSize};
               font-weight: 600;
-              color: #444;
+              color: #000;
               line-height: 1.1;
               margin-top: 0.3mm;
               white-space: nowrap;
@@ -586,7 +592,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
             .tag {
               font-size: ${tagFontSize};
               font-weight: 700;
-              color: #444;
+              color: #000;
               min-width: 0;
               white-space: nowrap;
               overflow: hidden;
@@ -736,14 +742,14 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
                       const lines: { key: string; text: string; size: number; cls: string }[] = []
                       if (settings.showCompanyName)
                         lines.push({ key: 'h', text: header || BRAND_EN, size: fs(0.075, 8), cls: 'font-black uppercase tracking-[0.06em] text-black' })
-                      const codeLine = { key: 'c', text: itemCode || 'BB0000000', size: fs(0.068, 7), cls: 'font-semibold tracking-[0.18em] text-black/80' }
+                      const codeLine = { key: 'c', text: itemCode || 'BB0000000', size: fs(0.068, 7), cls: 'font-semibold tracking-[0.18em] text-black' }
                       const below: { key: string; text: string; size: number; cls: string }[] = []
                       if (settings.showItemName)
                         below.push({ key: 'n', text: line1 || selectedProduct?.name || 'Item Name', size: fs(0.075, 7.5), cls: 'font-bold text-black' })
-                      if (line2) below.push({ key: 'l2', text: line2, size: fs(0.066, 7), cls: 'font-semibold text-black/60' })
+                      if (line2) below.push({ key: 'l2', text: line2, size: fs(0.066, 7), cls: 'font-semibold text-black' })
                       if (settings.showSalePrice)
                         below.push({ key: 'p', text: line3 || (settings.showDiscount ? 'Discount: 0%' : 'Price: ₹0'), size: fs(0.08, 8), cls: 'font-black text-black' })
-                      if (line4) below.push({ key: 'l4', text: line4, size: fs(0.062, 6.5), cls: 'font-medium text-black/55' })
+                      if (line4) below.push({ key: 'l4', text: line4, size: fs(0.062, 6.5), cls: 'font-medium text-black' })
                       const lineH = (l: { size: number }) => Math.ceil(l.size * 1.2)
                       const gap = Math.max(1, Math.round(previewHeightPx * 0.012))
                       const textH = [...lines, codeLine, ...below].reduce((a, l) => a + lineH(l), 0)
@@ -1005,7 +1011,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
                       <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[10px] text-brand-dark">{queue.length}</span>
                     </h3>
                     {queue.length > 0 && (
-                      <label className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-black/60 cursor-pointer">
+                      <label className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-black cursor-pointer">
                         <input
                           type="checkbox"
                           checked={queue.every((it) => it.selected)}
@@ -1028,7 +1034,7 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
                   ) : (
                     <div className="divide-y divide-black/5">
                       {queue.map((item) => (
-                        <div key={item.id} className={`p-3.5 transition-colors ${item.selected ? 'bg-white' : 'bg-black/[0.02] opacity-70'}`}>
+                        <div key={item.id} id={item.id} className={`p-3.5 transition-colors ${item.selected ? 'bg-white' : 'bg-black/[0.02] opacity-70'}`}>
                           <div className="flex items-center gap-3">
                             <input
                               type="checkbox"
@@ -1041,12 +1047,12 @@ export const CreateBarcodeModal: React.FC<CreateBarcodeModalProps> = ({
                             </span>
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-xs font-black text-black">{item.productName}</p>
-                              <p className="truncate font-mono text-[10px] text-black/45">
+                              <p className="truncate font-mono text-[10px] text-black">
                                 {item.barcodeValue} {item.variantName ? `· ${item.variantName}` : ''}
                               </p>
                             </div>
                             <div className="flex items-center gap-1.5">
-                              <span className="hidden sm:inline text-[9px] font-black uppercase tracking-wider text-black/40">Labels</span>
+                              <span className="hidden sm:inline text-[9px] font-black uppercase tracking-wider text-black">Labels</span>
                               <span className="flex w-14 h-8 items-center justify-center rounded-lg border border-[#C9A063]/50 bg-brand-soft text-xs font-black text-black">
                                 {item.noOfLabels || 1}
                               </span>
