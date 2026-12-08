@@ -346,13 +346,13 @@ export default function Coupons() {
         </form>
 
         {/* COUPON LIST */}
-        <div className="h-fit rounded-2xl border border-black/10 bg-white p-5 shadow-sm">
+        <div className="h-fit min-w-0 rounded-2xl border border-black/10 bg-white p-3 shadow-sm sm:p-5">
           <h3 className="mb-4 flex items-center gap-2 text-base font-black text-black">
             All Coupons
             <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-2 text-[10px] font-black text-white">{coupons.length}</span>
           </h3>
 
-          <div className="mb-3 flex flex-wrap gap-2">
+          <div className="phone-row mb-3 flex flex-wrap gap-2">
             {([
               ['all', 'All'],
               ['everyone', 'Everyone'],
@@ -375,7 +375,7 @@ export default function Coupons() {
             <input className={`${inputCls} pl-9`} placeholder="Search coupons by code..." value={search} onChange={e => setSearch(e.target.value)} />
           </div>
 
-          <div className="max-h-[36rem] space-y-3 overflow-y-auto pr-1">
+          <div className="max-h-[36rem] space-y-3 overflow-auto pr-1 max-md:grid max-md:grid-cols-[max-content] max-md:content-start max-md:gap-0 max-md:space-y-0">
             {visible.map(c => {
               const isExpired = c.expiry_date ? new Date(`${c.expiry_date.slice(0, 10)}T23:59:59`) < new Date() : false;
               const isExhausted = !!c.usage_limit && (c.usage_count || 0) >= c.usage_limit;
@@ -385,7 +385,7 @@ export default function Coupons() {
               return (
                 <div
                   key={c.id}
-                  className={`rounded-2xl border p-4 shadow-sm transition-all ${
+                  className={`rounded-2xl border p-3 shadow-sm transition-all sm:p-4 max-md:grid max-md:w-max max-md:grid-cols-[170px_150px_390px_auto] max-md:items-center max-md:gap-3 max-md:rounded-none max-md:border-x-0 max-md:border-t-0 max-md:px-1 max-md:shadow-none max-md:whitespace-nowrap max-md:[&>*]:mt-0 ${
                     isEditing ? 'border-brand bg-white ring-1 ring-[#C9A063]/20' : 'border-gray-200 bg-white'
                   }`}
                 >
@@ -411,34 +411,34 @@ export default function Coupons() {
                     {c.sent_only ? ` • ${sentNumbers} number${sentNumbers === 1 ? '' : 's'} allowed` : ''}
                   </p>
 
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <div className="mt-3 flex items-center gap-1 sm:gap-2 md:flex-wrap">
                     {c.sent_only ? (
                       <span
                         title="Only works for numbers you send it to with the Send button"
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-amber-700"
+                        className="inline-flex items-center justify-center max-md:w-[84px] gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-2 py-2 text-[10px] sm:px-3.5 sm:text-xs font-bold uppercase tracking-wider text-amber-700"
                       >
-                        <Lock size={14} /> Sent only
+                        <Lock size={14} className="hidden sm:block" /> Sent only
                       </span>
                     ) : (
                       <button
                         onClick={() => void shareEveryone(c)}
                         title="Share on WhatsApp — pick any contacts, groups or broadcast lists"
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-green-500 bg-white px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-green-600 hover:bg-green-50 active:scale-95"
+                        className="inline-flex items-center justify-center max-md:w-[84px] gap-1.5 rounded-xl border border-green-500 bg-white px-2 py-2 text-[10px] sm:px-3.5 sm:text-xs font-bold uppercase tracking-wider text-green-600 hover:bg-green-50 active:scale-95"
                       >
-                        <MessageCircle size={14} /> Everyone
+                        <MessageCircle size={14} className="hidden sm:block" /> Everyone
                       </button>
                     )}
                     <button
                       onClick={() => openSend(c)}
                       title="Send to a customer's WhatsApp number"
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-green-500 px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-green-600 active:scale-95"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-green-500 px-2 py-2 text-[10px] sm:px-3.5 sm:text-xs font-bold uppercase tracking-wider text-white hover:bg-green-600 active:scale-95"
                     >
-                      <MessageCircle size={14} /> Send
+                      <MessageCircle size={14} className="hidden sm:block" /> Send
                     </button>
                     <button
                       onClick={() => void handleToggle(c)}
                       title={c.is_active ? 'Click to turn off' : 'Click to turn on'}
-                      className={`rounded-xl px-3.5 py-2 text-xs font-bold uppercase tracking-wider transition-colors ${
+                      className={`max-md:w-[64px] rounded-xl px-2 py-2 text-[10px] sm:px-3.5 sm:text-xs font-bold uppercase tracking-wider transition-colors ${
                         c.is_active ? 'bg-brand text-white hover:bg-brand-dark' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                       }`}
                     >
@@ -469,7 +469,7 @@ export default function Coupons() {
       {/* SEND TO NUMBER DIALOG */}
       {sendTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onClick={() => setSendTarget(null)}>
-          <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl" onClick={e => e.stopPropagation()}>
+          <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="relative overflow-hidden bg-gradient-to-br from-brand-soft via-white to-brand-soft px-5 py-4">
               <div className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-brand/15 blur-3xl" />
               <div className="relative flex items-start justify-between gap-3">

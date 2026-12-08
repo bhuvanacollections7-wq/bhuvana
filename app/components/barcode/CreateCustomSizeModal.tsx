@@ -102,7 +102,7 @@ export const CreateCustomSizeModal: React.FC<CreateCustomSizeModalProps> = ({
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4 overflow-hidden animate-in fade-in duration-150">
       <div className="absolute inset-0" onClick={onClose} />
-      <div className="relative z-10 bg-white rounded-none sm:rounded-2xl max-w-2xl w-full h-[100dvh] max-h-[100dvh] sm:h-auto sm:max-h-[90vh] border-0 sm:border border-[#F3F4F6] shadow-2xl overflow-hidden flex flex-col">
+      <div className="relative z-10 bg-white rounded-none sm:rounded-2xl max-w-2xl w-full h-[100dvh] max-h-[100dvh] sm:h-auto sm:max-h-[90dvh] border-0 sm:border border-[#F3F4F6] shadow-2xl overflow-hidden flex flex-col">
         {/* Header - fixed top */}
         <div className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-3.5 border-b border-[#C9A063]/30 bg-gradient-to-br from-brand-soft via-white to-brand-soft text-black shrink-0">
           <h3 className="text-xl font-black tracking-tight text-black">Create Custom Size</h3>

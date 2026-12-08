@@ -93,7 +93,7 @@ export const BarcodeSheetPreviewModal: React.FC<BarcodeSheetPreviewModalProps> =
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4 overflow-hidden animate-in fade-in duration-150">
       <div className="absolute inset-0" onClick={onClose} />
-      <div className="relative z-10 bg-white rounded-none sm:rounded-2xl max-w-4xl w-full h-[100dvh] max-h-[100dvh] sm:h-auto sm:max-h-[92vh] border-0 sm:border border-black/10 shadow-2xl overflow-hidden flex flex-col">
+      <div className="relative z-10 bg-white rounded-none sm:rounded-2xl max-w-4xl w-full h-[100dvh] max-h-[100dvh] sm:h-auto sm:max-h-[92dvh] border-0 sm:border border-black/10 shadow-2xl overflow-hidden flex flex-col">
         {/* Header */}
         <div className="relative flex items-center justify-between gap-3 overflow-hidden px-4 py-4 sm:px-6 border-b border-[#C9A063]/30 bg-gradient-to-br from-brand-soft via-white to-brand-soft shrink-0">
           <div className="pointer-events-none absolute -right-12 -top-16 h-40 w-40 rounded-full bg-brand/15 blur-3xl" />

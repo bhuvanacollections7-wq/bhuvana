@@ -469,7 +469,7 @@ export default function OutstandingCredits({
         </div>
 
         <div className="flex flex-wrap 2xl:flex-nowrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
-          <div className="flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl p-1.5 gap-0.5 shadow-xs max-w-full">
+          <div className="phone-row flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl p-1.5 gap-0.5 shadow-xs max-w-full">
             <span className="text-[9px] font-black text-black uppercase tracking-wider px-2">Period:</span>
             {(
               [
@@ -493,7 +493,7 @@ export default function OutstandingCredits({
             ))}
           </div>
 
-          <div className="flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl px-3 py-2 gap-3 shadow-xs">
+          <div className="phone-row flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl px-3 py-2 gap-3 shadow-xs">
             <label className="flex items-center gap-1.5">
               <span className="text-[9px] font-black uppercase tracking-wider text-black">From:</span>
               <DateParts value={fromDate} onChange={(v: string) => {
@@ -606,114 +606,9 @@ export default function OutstandingCredits({
             </div>
           ) : (
             <>
-              {/* Mobile Card List */}
-              <div className="md:hidden divide-y divide-gray-100">
-                {filteredOutstanding.map((order) => {
-                  const isOverdue = order.daysOverdue > 0;
-                  const isDueToday = order.daysOverdue === 0;
-
-                  return (
-                    <div key={order.id} className="p-4 space-y-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="font-black text-gray-900 text-sm">{order.customer_name}</p>
-                          <p className="text-xs font-mono font-bold text-[#111111] mt-0.5">
-                            {order.invoice_number || order.invoice_no || order.invoiceNo || order.order_id || `#INV-${String(order.id).slice(0, 8).toUpperCase()}`} • {order.customer_phone || "No phone"}
-                          </p>
-                        </div>
-                        <p className="font-black text-rose-600 text-base">{formatCurrency(calculateOrderTotals(order).balance)}</p>
-                      </div>
-
-                      <div className="flex items-center flex-wrap gap-2 text-xs">
-                        <span className="text-[11px] font-semibold text-gray-500">
-                          Sale: {formatDate(order.bill_date || order.created_at)}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] font-bold text-gray-500">Due:</span>
-                          <DateParts
-                            value={order.credit_due_date || ""}
-                            disabled={savingDueDateId === order.id}
-                            onChange={(v: string) => void handleDueDateChange(order, v)}
-                            className={`px-2 py-0.5 rounded-md text-xs font-bold border cursor-pointer outline-none ${
-                              isOverdue
-                                ? "bg-rose-50 text-rose-700 border-rose-300"
-                                : isDueToday
-                                ? "bg-amber-50 text-amber-800 border-amber-300"
-                                : "bg-gray-50 text-gray-700 border-gray-200"
-                            }`}
-                          />
-                        </div>
-                        {(isOverdue || isDueToday) && (
-                          <span
-                            className={`text-[10px] font-black px-1.5 py-0.5 rounded ${
-                              isOverdue ? "bg-rose-100 text-rose-700" : "bg-amber-100 text-amber-800"
-                            }`}
-                          >
-                            {isOverdue ? `${order.daysOverdue}d overdue` : "due today"}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-50">
-                        <div className="flex items-center gap-1">
-                          {onViewInvoice && (
-                            <button
-                              onClick={() => onViewInvoice(order.id)}
-                              className="p-2 text-gray-600 hover:text-black bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer"
-                              title="View order details"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </button>
-                          )}
-                          {onPrintInvoice && (
-                            <button
-                              onClick={() => onPrintInvoice(order.id)}
-                              className="p-2 text-amber-600 bg-amber-50 hover:bg-amber-100 rounded-lg transition-colors cursor-pointer"
-                              title="Print Receipt"
-                            >
-                              <Printer className="w-4 h-4" />
-                            </button>
-                          )}
-                          <button
-                            onClick={() => handleWhatsAppShare(order)}
-                            className="p-2 text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer"
-                            title="Send WhatsApp Reminder"
-                          >
-                            <MessageCircle className="w-4 h-4" />
-                          </button>
-                          {onDeleteOrder && (
-                            <button
-                              onClick={() => {
-                                if (window.confirm(`Delete order #${order.id}?`)) {
-                                  onDeleteOrder(order.id);
-                                }
-                              }}
-                              className="p-2 text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors cursor-pointer"
-                              title="Delete Order"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => void handleMarkAsPaid(order)}
-                          disabled={Boolean(settlingId && (settlingId === order.id || settlingId === order.invoiceNo || settlingId === order.invoice_no))}
-                          className="bg-brand hover:bg-brand-dark text-white font-black uppercase tracking-wider px-3 h-8 rounded-lg transition-colors text-[10px] shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>{settlingId && (settlingId === order.id || settlingId === order.invoiceNo || settlingId === order.invoice_no) ? "Saving..." : "Mark as Paid"}</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Desktop Table */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-left text-xs whitespace-nowrap">
+              {/* Table */}
+              <div className="overflow-x-auto">
+                <table className="row-table w-full text-left text-xs whitespace-nowrap">
                   <thead className="border-b border-black/10 text-[11px] font-black text-black uppercase tracking-wider select-none">
                     <tr>
                       <th className="px-4 py-4">Invoice #</th>
@@ -856,76 +751,9 @@ export default function OutstandingCredits({
             </div>
           ) : (
             <>
-              {/* Mobile Card List */}
-              <div className="md:hidden divide-y divide-gray-100">
-                {filteredHistory.map((order) => (
-                  <div key={order.id} className="p-4 space-y-2.5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="font-black text-gray-900 text-sm">{order.customer_name}</p>
-                        <p className="text-xs font-mono font-bold text-gray-500 mt-0.5">
-                          {order.invoice_number || order.invoice_no || order.invoiceNo || order.order_id || `#INV-${String(order.id).slice(0, 8).toUpperCase()}`} • {order.customer_phone || "No phone"}
-                        </p>
-                      </div>
-                      <p className="font-black text-gray-900 text-base">{formatCurrency(calculateOrderTotals(order).total)}</p>
-                    </div>
-
-                    <div className="flex items-center flex-wrap gap-2 text-xs">
-                      <span className="text-[11px] font-semibold text-gray-500">
-                        Sale: {formatDate(order.bill_date || order.created_at)}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        Paid on {formatDate(order.credit_paid_at || order.bill_date)}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-end gap-1 pt-2 border-t border-gray-50">
-                      {onViewInvoice && (
-                        <button
-                          onClick={() => onViewInvoice(order.id)}
-                          className="p-2 text-gray-600 hover:text-black bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer"
-                          title="View order details"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                      )}
-                      {onPrintInvoice && (
-                        <button
-                          onClick={() => onPrintInvoice(order.id)}
-                          className="p-2 text-amber-600 bg-amber-50 hover:bg-amber-100 rounded-lg transition-colors cursor-pointer"
-                          title="Print Receipt"
-                        >
-                          <Printer className="w-4 h-4" />
-                        </button>
-                      )}
-                      <button
-                        onClick={() => handleWhatsAppShare(order)}
-                        className="p-2 text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer"
-                        title="Share WhatsApp Receipt"
-                      >
-                        <MessageCircle className="w-4 h-4" />
-                      </button>
-                      {onDeleteOrder && (
-                        <button
-                          onClick={() => {
-                            if (window.confirm(`Delete order #${order.id}?`)) {
-                              onDeleteOrder(order.id);
-                            }
-                          }}
-                          className="p-2 text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors cursor-pointer"
-                          title="Delete Order"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Desktop Table */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-left text-xs whitespace-nowrap">
+              {/* Table */}
+              <div className="overflow-x-auto">
+                <table className="row-table w-full text-left text-xs whitespace-nowrap">
                   <thead className="border-b border-black/10 text-[11px] font-black text-black uppercase tracking-wider select-none">
                     <tr>
                       <th className="px-4 py-4">Invoice #</th>

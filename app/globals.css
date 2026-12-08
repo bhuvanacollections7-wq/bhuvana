@@ -162,57 +162,60 @@ input[type="number"] {
   }
 }
 
-/* Phones: wide data tables become one card per row, so nothing needs sideways swiping.
-   Each cell takes its heading from data-label; data-full cells use the whole row. */
+/* Phones: every table entry stays on one line. The table scrolls sideways instead of wrapping. */
 @media screen and (max-width: 767px) {
-  .stack-table,
-  .stack-table tbody,
-  .stack-table tfoot {
-    display: block;
-    width: 100%;
+  .row-table th,
+  .row-table tbody td:not([colspan]),
+  .row-table tfoot td {
+    white-space: nowrap;
+    padding-left: 10px;
+    padding-right: 10px;
   }
-  .stack-table thead {
-    display: none;
+  .row-table td .flex-wrap {
+    flex-wrap: nowrap;
   }
-  .stack-table tr {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px 12px;
-    padding: 14px 12px;
-    border-bottom: 1px solid rgb(0 0 0 / 0.08);
+  /* Anything stacked inside a cell sits side by side, so a row is one line tall. */
+  .row-table td p,
+  .row-table td span.block,
+  .row-table td div.min-w-0 > div,
+  .row-table td > div.font-bold,
+  .row-table td > div.font-mono,
+  .row-line p {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+    margin: 0 8px 0 0;
   }
-  .stack-table td {
-    display: block;
+  .row-table td span.block {
+    margin-left: 8px;
+  }
+  .row-table td div.min-w-0 > button {
+    margin: 0;
+    vertical-align: middle;
+  }
+  .row-table td > .flex-col {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .row-line > * {
+    white-space: nowrap;
+  }
+}
+
+/* Phones: rows of buttons and filters stay on one line and scroll sideways. */
+@media screen and (max-width: 767px) {
+  .phone-row {
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
     min-width: 0;
-    width: auto !important;
-    padding: 0 !important;
-    text-align: left !important;
-    white-space: normal !important;
-    overflow-wrap: break-word;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
-  .stack-table td:empty {
-    display: none;
-  }
-  .stack-table td[data-full],
-  .stack-table tbody td[colspan] {
-    grid-column: 1 / -1;
-  }
-  .stack-table td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    margin-bottom: 3px;
-    font-size: 9px;
-    font-weight: 900;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: rgb(0 0 0 / 0.5);
-  }
-  .stack-table td > .items-end {
-    align-items: flex-start;
-  }
-  .stack-table td > .justify-end,
-  .stack-table td > .justify-center {
-    flex-wrap: wrap;
-    justify-content: flex-start;
+  .phone-row > * {
+    flex: none;
+    white-space: nowrap;
   }
 }

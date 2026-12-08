@@ -108,8 +108,8 @@ function RangePicker({ preset, setPreset, from, setFrom, to, setTo }: {
     </label>
   );
   return (
-    <div className="flex flex-wrap items-center gap-2.5">
-      <div className="flex flex-wrap items-center gap-0.5 rounded-2xl border border-black/10 bg-white p-1.5 shadow-xs">
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2.5">
+      <div className="phone-row flex flex-wrap items-center gap-0.5 rounded-2xl border border-black/10 bg-white p-1.5 shadow-xs">
         <span className="px-2 text-[9px] font-black uppercase tracking-wider text-black">Period:</span>
         {([['today', 'Today'], ['week', 'Next 7 Days'], ['month', 'This Month'], ['all', 'All']] as [Preset, string][]).map(([k, l]) => (
           <button key={k} onClick={() => { setPreset(k); setFrom({}); setTo({}); }}
@@ -118,7 +118,7 @@ function RangePicker({ preset, setPreset, from, setFrom, to, setTo }: {
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-black/10 bg-white px-3 py-1.5 shadow-xs">
+      <div className="phone-row flex flex-wrap items-center gap-3 rounded-2xl border border-black/10 bg-white px-3 py-1.5 shadow-xs">
         {sel('From', from, setFrom)}
         {sel('To', to, setTo)}
       </div>
@@ -359,7 +359,7 @@ export default function Birthdays() {
 
       {/* TABS */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-0.5 rounded-2xl border border-black/10 bg-white p-1.5 shadow-xs">
+        <div className="phone-row inline-flex items-center gap-0.5 rounded-2xl border border-black/10 bg-white p-1.5 shadow-xs">
           <span className="px-2 text-[9px] font-black uppercase tracking-wider text-black">View:</span>
           {([['upcoming', 'Birthdays'], ['none', `No Birthday (${withoutBirthday.length})`]] as [Tab, string][]).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)}
@@ -522,11 +522,11 @@ export default function Birthdays() {
                 className="w-60 rounded-xl border border-black/10 py-2 pl-8 pr-3 text-xs font-semibold outline-none focus:border-[#C9A063] focus:ring-2 focus:ring-[#C9A063]/15" />
             </div>
           </div>
-          <div className="max-h-[36rem] divide-y divide-black/5 overflow-y-auto">
+          <div className="max-h-[36rem] divide-y divide-black/5 overflow-auto">
             {withoutBirthday
               .filter(c => !noneSearch.trim() || `${c.name} ${c.phone}`.toLowerCase().includes(noneSearch.trim().toLowerCase()))
               .map(c => (
-                <div key={c.phone} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 hover:bg-brand-tint">
+                <div key={c.phone} className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-brand-tint max-md:w-max max-md:min-w-full max-md:whitespace-nowrap md:flex-wrap">
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/5 text-xs font-black text-black/60">{initials(c.name)}</span>
                     <div className="min-w-0">

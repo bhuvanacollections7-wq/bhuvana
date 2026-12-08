@@ -4129,7 +4129,7 @@ export default function POSBilling() {
         );
         return (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-black/10 w-full max-w-3xl max-h-[92vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
+          <div className="bg-white rounded-2xl shadow-2xl border border-black/10 w-full max-w-3xl max-h-[92dvh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
             {/* Header */}
             <div className="px-6 py-4 border-b border-[#C9A063]/30 bg-gradient-to-br from-brand-soft via-white to-brand-soft flex justify-between items-center shrink-0">
               <div className="flex items-center gap-3">
@@ -4415,7 +4415,7 @@ export default function POSBilling() {
 
       {/* Collapsible Left Sidebar */}
       <aside
-        className={`fixed lg:sticky top-0 bottom-0 left-0 bg-shop text-[#FFFFFF] flex flex-col h-screen max-h-screen shrink-0 shadow-2xl z-40 transition-all duration-300 ease-in-out ${isSidebarOpen ? "w-64 border-r border-white/20 translate-x-0" : "w-0 min-w-0 border-r-0 -translate-x-64 overflow-hidden"}`}
+        className={`fixed lg:sticky top-0 bottom-0 left-0 bg-shop text-[#FFFFFF] flex flex-col h-dvh max-h-dvh shrink-0 shadow-2xl z-40 transition-all duration-300 ease-in-out ${isSidebarOpen ? "w-64 border-r border-white/20 translate-x-0" : "w-0 min-w-0 border-r-0 -translate-x-64 overflow-hidden"}`}
       >
         <div className="w-64 flex flex-col h-full shrink-0 overflow-hidden relative">
           {/* Header branding - Fixed Static Header */}
@@ -4645,7 +4645,7 @@ export default function POSBilling() {
           </nav>
 
           {/* Bottom Footer Section (Logout + Staff Badge) - Pinned to Bottom */}
-          <div className="flex-shrink-0 p-3 border-t border-white/20 mt-auto bg-shop space-y-2">
+          <div className="flex-shrink-0 p-3 border-t border-white/20 mt-auto bg-shop space-y-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <button
               onClick={handleLogout}
               className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider text-white bg-white/10 hover:bg-white/25 hover:shadow-md border border-white/20 transition-all cursor-pointer"
@@ -4669,7 +4669,7 @@ export default function POSBilling() {
       {/* Main Content Area */}
       <main
         ref={mainScrollRef}
-        className="flex-1 h-screen overflow-y-auto overflow-x-hidden min-w-0 px-3 sm:px-8 lg:px-12 pt-3 pb-8 relative flex flex-col animate-in fade-in duration-300 bg-white"
+        className="flex-1 h-dvh overflow-y-auto overflow-x-hidden min-w-0 px-3 sm:px-8 lg:px-12 pt-3 pb-8 relative flex flex-col animate-in fade-in duration-300 bg-white"
       >
         {/* Global Top Navbar */}
         <header className="flex-shrink-0 flex flex-col sm:flex-row justify-between items-start sm:items-center py-4 border-b border-black/10 w-full mb-6 gap-4">
@@ -4714,7 +4714,7 @@ export default function POSBilling() {
         {/* Bill Generated — shown as a modal over the billing screen (not a new page) */}
         {completedBillData && (
           <div className="fixed inset-0 z-[390] flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="flex flex-col gap-4 w-full max-w-[640px] min-w-0 bg-white rounded-2xl shadow-2xl p-4 sm:p-5 max-h-[94vh] overflow-y-auto animate-in zoom-in-95 duration-200">
+            <div className="flex flex-col gap-4 w-full max-w-[640px] min-w-0 bg-white rounded-2xl shadow-2xl p-4 sm:p-5 max-h-[94dvh] overflow-y-auto animate-in zoom-in-95 duration-200">
               {/* Header Bar */}
               <div className="flex justify-between items-center pb-2 border-b border-black/10">
                 <div>
@@ -4937,7 +4937,7 @@ export default function POSBilling() {
         {/* ── Advance Order created — shareable receipt modal ─────── */}
         {advanceReceipt && (
           <div className="fixed inset-0 z-[395] flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="flex flex-col gap-4 w-full max-w-[520px] min-w-0 bg-white rounded-2xl shadow-2xl p-4 sm:p-5 max-h-[94vh] overflow-y-auto animate-in zoom-in-95 duration-200">
+            <div className="flex flex-col gap-4 w-full max-w-[520px] min-w-0 bg-white rounded-2xl shadow-2xl p-4 sm:p-5 max-h-[94dvh] overflow-y-auto animate-in zoom-in-95 duration-200">
               <div className="flex justify-between items-center pb-2 border-b border-black/10">
                 <div>
                   <div className="flex items-center gap-2">
@@ -5163,7 +5163,7 @@ export default function POSBilling() {
                         <Receipt className="w-4 h-4 text-[#111111]" />
                         Order Items
                       </h2>
-                      <div className="flex flex-wrap gap-2 w-full sm:w-auto justify-start sm:justify-end">
+                      <div className="phone-row flex flex-wrap gap-2 w-full sm:w-auto justify-start sm:justify-end">
                         <button
                           onClick={clearOrder}
                           className="text-[10px] font-bold text-[#000000] bg-[#FFFFFF] hover:bg-[#FFFFFF] border border-black/10 px-4 py-2 rounded-lg uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
@@ -6156,7 +6156,7 @@ export default function POSBilling() {
         {/* ── Advance Order VIEW / RECEIVE-BALANCE dialog ────────── */}
         {selectedAdvance && advanceViewMode && (
           <div className="fixed inset-0 z-[400] flex items-center justify-center p-3 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-5 max-h-[92vh] overflow-y-auto animate-in zoom-in-95 duration-200">
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-5 max-h-[92dvh] overflow-y-auto animate-in zoom-in-95 duration-200">
               {advanceViewMode === "receive" ? (
                 (() => {
                   const selTotals = calculateOrderTotals(selectedAdvance);
@@ -6464,7 +6464,7 @@ export default function POSBilling() {
               </div>
 
               <div className="flex flex-wrap 2xl:flex-nowrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
-                <div className="flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl p-1.5 gap-0.5 shadow-xs max-w-full">
+                <div className="phone-row flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl p-1.5 gap-0.5 shadow-xs max-w-full">
                   <span className="text-[9px] font-black text-black uppercase tracking-wider px-2">Period:</span>
                   {(["all", "today", "week", "month", "year"] as const).map((p) => {
                     const label = p === "all" ? "All Time" : p === "today" ? "Today" : p === "week" ? "This Week" : p === "month" ? "This Month" : "This Year";
@@ -6487,7 +6487,7 @@ export default function POSBilling() {
                   })}
                 </div>
 
-                <div className="flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl px-3 py-2 gap-3 shadow-xs">
+                <div className="phone-row flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl px-3 py-2 gap-3 shadow-xs">
                   <label className="flex items-center gap-1.5">
                     <span className="text-[9px] font-black uppercase tracking-wider text-black">From:</span>
                     <DateParts value={advStartDate} onChange={(v: string) => {
@@ -6590,8 +6590,8 @@ export default function POSBilling() {
             </div>
 
             {/* Table */}
-            <div className="bg-white border border-black/10 rounded-2xl overflow-hidden shadow-sm">
-              <div className="hidden lg:grid grid-cols-[1.2fr_1fr_1.1fr_1fr_1fr_1fr_1.9fr] gap-3 px-4 py-4 border-b border-black/10 text-[11px] font-black uppercase tracking-wider text-black">
+            <div className="bg-white border border-black/10 rounded-2xl overflow-x-auto lg:overflow-hidden shadow-sm">
+              <div className="row-line grid w-max min-w-full grid-cols-[170px_150px_120px_105px_270px_150px_auto] lg:w-auto lg:grid-cols-[1.2fr_1fr_1.1fr_1fr_1fr_1fr_1.9fr] gap-3 px-4 py-4 border-b border-black/10 text-[11px] font-black uppercase tracking-wider text-black">
                 <span>Deposit ID</span>
                 <span>Date &amp; Time</span>
                 <span>Customer Name</span>
@@ -6613,7 +6613,7 @@ export default function POSBilling() {
                     a.status === "COMPLETED" ? "bg-[#DCFCE7] text-[#166534] border-[#16A34A]/40" :
                     "bg-[#F4F4F5] text-[#52525B] border-black/10";
                   return (
-                    <div key={a.id} className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr_1.1fr_1fr_1fr_1fr_1.9fr] gap-3 px-4 py-4 border-b border-black/5 items-center text-xs hover:bg-brand-tint">
+                    <div key={a.id} className="row-line grid w-max min-w-full grid-cols-[170px_150px_120px_105px_270px_150px_auto] lg:w-auto lg:grid-cols-[1.2fr_1fr_1.1fr_1fr_1fr_1fr_1.9fr] gap-3 px-4 py-4 border-b border-black/5 items-center text-xs hover:bg-brand-tint">
                       <div className="font-medium text-black break-all">{a.id}</div>
                       <div>
                         <p className="font-black text-black">{created.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</p>
@@ -6634,7 +6634,7 @@ export default function POSBilling() {
                           className="w-full max-w-[150px] bg-white border border-black/10 rounded-xl px-2.5 py-2 text-[11px] font-bold text-brand focus:outline-none focus:border-brand cursor-pointer"
                         />
                       </div>
-                      <div className="flex flex-col items-start lg:items-end gap-2">
+                      <div className="flex items-center gap-2 lg:flex-col lg:items-end">
                         <div className="flex items-center gap-2">
                           {a.status === "COMPLETED" && a.finalized_order_id && (
                             <span className="text-[9px] font-mono font-bold text-black/50">{a.finalized_order_id.replace(/^#/, "")}</span>
@@ -6679,7 +6679,7 @@ export default function POSBilling() {
                             <option value="CANCELLED">Cancelled</option>
                           </select>
                         </div>
-                        <div className="flex items-center gap-1.5 flex-wrap lg:justify-end">
+                        <div className="flex items-center gap-1.5 lg:flex-wrap lg:justify-end">
                         <button onClick={() => {
                           // Paid/Balance stay static: ignore the COMPLETED auto-settle override
                          const rowTotals = calculateOrderTotals({ ...a, status: a.status === "COMPLETED" ? "PENDING" : a.status, credit_status: undefined } as any);
@@ -6756,7 +6756,7 @@ export default function POSBilling() {
 
               {orders.length > 0 && (
                 <div className="flex flex-wrap 2xl:flex-nowrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
-                  <div className="flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl p-1.5 gap-0.5 shadow-xs max-w-full">
+                  <div className="phone-row flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl p-1.5 gap-0.5 shadow-xs max-w-full">
                     <span className="text-[9px] font-black text-black uppercase tracking-wider px-2">
                       Period:
                     </span>
@@ -6794,7 +6794,7 @@ export default function POSBilling() {
                     )}
                   </div>
 
-                  <div className="flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl px-3 py-2 gap-3 shadow-xs">
+                  <div className="phone-row flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl px-3 py-2 gap-3 shadow-xs">
                     <div className="flex items-center gap-1.5">
                       <span className="text-[9px] font-black uppercase tracking-wider text-black">
                         From:
@@ -6908,7 +6908,7 @@ export default function POSBilling() {
 
                   return (
                     <div className="bg-white border border-black/10 rounded-2xl shadow-sm overflow-x-auto">
-                      <table className="stack-table w-full text-left border-collapse">
+                      <table className="row-table w-full text-left border-collapse">
                         <thead>
                           <tr className="bg-[#FFFFFF] border-b border-black/10 select-none">
                             <th className="px-4 py-4 text-[11px] font-black text-black uppercase tracking-wider">
@@ -6940,10 +6940,10 @@ export default function POSBilling() {
                               key={order.id}
                               className="border-b border-black/5 hover:bg-brand-tint transition-colors"
                             >
-                              <td data-label="Order ID" className="p-4 text-xs font-semibold text-[#000000]">
+                              <td className="p-4 text-xs font-semibold text-[#000000]">
                                 {order.invoiceNo || order.invoice_no || order.id}
                               </td>
-                              <td data-label="Date &amp; Time" className="p-4 text-xs font-bold text-[#000000] whitespace-nowrap">
+                              <td className="p-4 text-xs font-bold text-[#000000] whitespace-nowrap">
                                 {new Date(order.date).toLocaleDateString(
                                   "en-IN",
                                   {
@@ -6962,13 +6962,13 @@ export default function POSBilling() {
                                   })}
                                 </span>
                               </td>
-                              <td data-label="Customer" className="p-4 text-xs font-bold text-[#000000]">
+                              <td className="p-4 text-xs font-bold text-[#000000]">
                                 {order.customerName}
                               </td>
-                              <td data-label="Mobile" className="p-4 text-xs font-mono font-bold text-[#000000]">
+                              <td className="p-4 text-xs font-mono font-bold text-[#000000]">
                                 {order.customerPhone || "-"}
                               </td>
-                              <td data-label="Source" className="p-4">
+                              <td className="p-4">
                                 <div className="flex flex-col items-start gap-1">
                                   <span
                                     className={`px-2 py-0.5 rounded text-[9px] font-bold tracking-widest border ${order.source === "ONLINE" ? "border-[#00A86B] text-[#00A86B] bg-[#00A86B]/10" : "border-brand text-brand-dark bg-brand/10"}`}
@@ -6982,10 +6982,10 @@ export default function POSBilling() {
                                   </span>
                                 </div>
                               </td>
-                              <td data-label="Total Due" className="p-4 text-sm font-black text-[#111111]">
+                              <td className="p-4 text-sm font-black text-[#111111]">
                                 ₹{order.grandTotal.toLocaleString()}
                               </td>
-                              <td data-full className="p-4 text-right">
+                              <td className="p-4 text-right">
                                 <div className="flex flex-row items-center justify-end gap-1.5">
                                   <span
                                     className={`px-3 py-1 rounded text-[10px] font-bold uppercase tracking-wider hidden lg:inline-block mr-1 ${
@@ -7131,7 +7131,7 @@ export default function POSBilling() {
                     </p>
                   </div>
                 </div>
-                <div className="inline-flex items-center gap-0.5 rounded-2xl border border-black/10 bg-white p-1.5 shadow-xs">
+                <div className="phone-row inline-flex items-center gap-0.5 rounded-2xl border border-black/10 bg-white p-1.5 shadow-xs">
                   {(
                     [
                       ["all", "All Bills"],
@@ -7159,7 +7159,7 @@ export default function POSBilling() {
               <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
                 {analyticsSubTab !== "today" && (
                   <>
-                    <div className="flex flex-wrap items-center bg-white border border-black/10 rounded-2xl p-1.5 gap-0.5 shadow-xs max-w-full">
+                    <div className="phone-row flex flex-wrap items-center bg-white border border-black/10 rounded-2xl p-1.5 gap-0.5 shadow-xs max-w-full">
                       <span className="text-[9px] font-black text-black uppercase tracking-wider px-2">
                         Period:
                       </span>
@@ -7197,7 +7197,7 @@ export default function POSBilling() {
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center border rounded-2xl px-3 py-2 gap-3 shadow-xs bg-white border-black/10 min-w-0">
+                    <div className="phone-row flex flex-wrap items-center border rounded-2xl px-3 py-2 gap-3 shadow-xs bg-white border-black/10 min-w-0">
                       <div className="flex items-center gap-1">
                         <span className="text-[9px] font-bold uppercase tracking-wider text-[#000000]">
                           From:
@@ -7342,7 +7342,7 @@ export default function POSBilling() {
                         </div>
                       ) : (
                         <div className="overflow-x-auto">
-                          <table className="stack-table w-full text-left border-collapse">
+                          <table className="row-table w-full text-left border-collapse">
                             <thead>
                               <tr className="bg-[#FFFFFF] border-b border-black/10">
                                 <th className="p-3 text-[10px] font-black text-black uppercase tracking-wider">
@@ -7368,20 +7368,20 @@ export default function POSBilling() {
                                   key={order.id}
                                   className="border-b border-transparent hover:bg-[#FFFFFF]/50 transition-colors"
                                 >
-                                  <td data-label="Invoice ID" className="p-3 text-xs font-semibold text-[#000000]">
+                                  <td className="p-3 text-xs font-semibold text-[#000000]">
                                     {order.invoiceNo || order.invoice_no || order.id}
                                   </td>
-                                  <td data-label="Customer No" className="p-3 text-xs font-mono font-bold text-[#000000]">
+                                  <td className="p-3 text-xs font-mono font-bold text-[#000000]">
                                     {order.customerPhone || "-"}
                                   </td>
-                                  <td data-label="Source" className="p-3">
+                                  <td className="p-3">
                                     <span
                                       className={`px-2 py-0.5 rounded text-[9px] font-bold tracking-widest border ${order.source === "ONLINE" ? "border-[#00A86B] text-[#00A86B] bg-[#00A86B]/10" : "border-brand text-brand-dark bg-brand/10"}`}
                                     >
                                       {order.source}
                                     </span>
                                   </td>
-                                  <td data-label="Items" className="p-3 text-xs font-semibold text-[#000000] text-right">
+                                  <td className="p-3 text-xs font-semibold text-[#000000] text-right">
                                     {order.items.reduce(
                                       (sum, i) =>
                                         sum +
@@ -7392,7 +7392,7 @@ export default function POSBilling() {
                                     )}{" "}
                                     pcs
                                   </td>
-                                  <td data-label="Grand Total" className="p-3 text-xs font-black text-[#111111] text-right">
+                                  <td className="p-3 text-xs font-black text-[#111111] text-right">
                                     ₹{order.grandTotal.toLocaleString()}
                                   </td>
                                 </tr>
@@ -8185,7 +8185,7 @@ export default function POSBilling() {
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="stack-table w-full text-left border-collapse">
+                    <table className="row-table w-full text-left border-collapse">
                       <thead>
                         <tr className="bg-[#FFFFFF] border-b border-black/10">
                           <th className="p-3 text-[10px] font-black text-black uppercase tracking-wider">
@@ -8237,19 +8237,19 @@ export default function POSBilling() {
                                   key={item.name}
                                   className="border-b border-transparent hover:bg-[#FFFFFF]/50 transition-colors"
                                 >
-                                  <td data-label="Rank" className="p-3 text-xs font-black text-[#000000]">
+                                  <td className="p-3 text-xs font-black text-[#000000]">
                                     {idx + 1}
                                   </td>
-                                  <td data-label="Product" className="p-3 text-xs font-bold text-[#000000]">
+                                  <td className="p-3 text-xs font-bold text-[#000000]">
                                     {item.name}
                                   </td>
-                                  <td data-label="Qty Sold" className="p-3 text-xs font-bold text-[#000000] text-right">
+                                  <td className="p-3 text-xs font-bold text-[#000000] text-right">
                                     {item.qty} pcs
                                   </td>
-                                  <td data-label="Revenue" className="p-3 text-xs font-black text-[#111111] text-right">
+                                  <td className="p-3 text-xs font-black text-[#111111] text-right">
                                     ₹{item.revenue.toLocaleString()}
                                   </td>
-                                  <td data-label="Market Share" data-full className="p-3 w-1/4">
+                                  <td className="p-3 w-1/4">
                                     <div className="flex items-center gap-3">
                                       <div className="flex-1 h-2 bg-[#F3F4F6] rounded-full overflow-hidden">
                                         <div
@@ -8361,7 +8361,7 @@ export default function POSBilling() {
                     </div>
                   ) : (
                     <div className="overflow-x-auto">
-                      <table className="stack-table w-full text-left border-collapse">
+                      <table className="row-table w-full text-left border-collapse">
                         <thead>
                           <tr className="bg-[#FFFFFF] border-b border-black/10">
                             <th className="p-3 text-[10px] font-black text-black uppercase tracking-wider">
@@ -8421,16 +8421,16 @@ export default function POSBilling() {
                                   key={order.id}
                                   className="border-b border-transparent hover:bg-[#FFFFFF]/50 transition-colors"
                                 >
-                                  <td data-label="Transaction ID" className="p-3 text-xs font-semibold text-[#000000]">
+                                  <td className="p-3 text-xs font-semibold text-[#000000]">
                                     {order.invoiceNo || order.invoice_no || order.id}
                                   </td>
-                                  <td data-label="Customer Mobile" className="p-3 text-xs font-mono font-bold text-[#000000]">
+                                  <td className="p-3 text-xs font-mono font-bold text-[#000000]">
                                     {order.customerPhone || "-"}
                                   </td>
-                                  <td data-label="Order Total" className="p-3 text-xs font-bold text-right text-[#000000]">
+                                  <td className="p-3 text-xs font-bold text-right text-[#000000]">
                                     ₹{order.grandTotal.toLocaleString()}
                                   </td>
-                                  <td data-label="Discount" className="p-3 text-xs font-black text-brand-dark text-right">
+                                  <td className="p-3 text-xs font-black text-brand-dark text-right">
                                     -₹{order.discount.toLocaleString()}
                                   </td>
                                 </tr>
@@ -8456,7 +8456,7 @@ export default function POSBilling() {
               </div>
 
               <div className="flex flex-wrap 2xl:flex-nowrap items-center gap-2.5 w-full xl:w-auto xl:justify-end">
-                <div className="flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl p-1.5 gap-0.5 shadow-xs max-w-full">
+                <div className="phone-row flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl p-1.5 gap-0.5 shadow-xs max-w-full">
                   <span className="text-[9px] font-black text-black uppercase tracking-wider px-2">Period:</span>
                   {(
                     [
@@ -8483,7 +8483,7 @@ export default function POSBilling() {
                   ))}
                 </div>
 
-                <div className="flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl px-3 py-2 gap-3 shadow-xs">
+                <div className="phone-row flex flex-wrap 2xl:flex-nowrap items-center bg-white border border-black/10 rounded-2xl px-3 py-2 gap-3 shadow-xs">
                   <label className="flex items-center gap-1.5">
                     <span className="text-[9px] font-black uppercase tracking-wider text-black">From:</span>
                     <DateParts
@@ -8778,7 +8778,7 @@ export default function POSBilling() {
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="stack-table w-full text-left border-collapse md:min-w-[720px]">
+                  <table className="row-table w-full text-left border-collapse min-w-[720px]">
                     <thead className="bg-[#FAFAFA] border-b border-black/10 select-none">
                       <tr>
                         <th className="p-3 text-[10px] font-black text-[#000000] uppercase tracking-wider">
@@ -8807,14 +8807,14 @@ export default function POSBilling() {
                           key={e.id}
                           className="border-b border-black/5 hover:bg-[#FAFAFA] transition-colors"
                         >
-                          <td data-label="Date" className="p-3 text-xs font-semibold text-[#000000] whitespace-nowrap">
+                          <td className="p-3 text-xs font-semibold text-[#000000] whitespace-nowrap">
                             {new Date(e.expense_date).toLocaleDateString("en-IN", {
                               day: "2-digit",
                               month: "short",
                               year: "numeric",
                             })}
                           </td>
-                          <td data-full className="p-3">
+                          <td className="p-3">
                             <p className="text-sm font-bold text-[#000000]">
                               {e.title}
                             </p>
@@ -8824,26 +8824,26 @@ export default function POSBilling() {
                               </p>
                             )}
                           </td>
-                          <td data-label="Category" className="p-3">
+                          <td className="p-3">
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#000000] bg-black/5 border border-black/10 px-2 py-1 rounded-full uppercase tracking-wider">
                               <Tag className="w-2.5 h-2.5" />
                               {e.category}
                             </span>
                           </td>
-                          <td data-label="Paid via" className="p-3">
+                          <td className="p-3">
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#000000]/70">
                               <Banknote className="w-3 h-3" />
                               {e.payment_mode}
                             </span>
                           </td>
-                          <td data-label="Amount" className="p-3 text-right text-sm font-black text-[#B91C1C] whitespace-nowrap">
+                          <td className="p-3 text-right text-sm font-black text-[#B91C1C] whitespace-nowrap">
                             − ₹
                             {e.amount.toLocaleString("en-IN", {
                               minimumFractionDigits: 2,
                               maximumFractionDigits: 2,
                             })}
                           </td>
-                          <td data-full className="p-3 text-center">
+                          <td className="p-3 text-center">
                             <div className="flex items-center justify-center gap-1.5">
                               <button
                                 type="button"
@@ -9093,7 +9093,7 @@ export default function POSBilling() {
                     ))}
                   </div>
                   {inventoryView === "products" && (
-                    <>
+                    <div className="phone-row flex w-full gap-2.5 md:contents">
                       <button
                         onClick={exportInventoryExcel}
                         className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl border-2 border-brand bg-white px-4 py-2.5 text-[11px] font-black uppercase tracking-wider text-brand hover:bg-brand/10 transition-colors cursor-pointer"
@@ -9137,7 +9137,7 @@ export default function POSBilling() {
                       >
                         <Plus className="w-4 h-4" /> Add Product
                       </button>
-                    </>
+                    </div>
                   )}
                   </div>
                 </div>
@@ -9308,7 +9308,7 @@ export default function POSBilling() {
             ) : (
               <div className="bg-white border border-black/10 rounded-2xl overflow-hidden shadow-sm">
                 <div className="overflow-x-auto">
-                  <table className="stack-table w-full text-left border-collapse md:min-w-[1000px]">
+                  <table className="row-table w-full text-left border-collapse min-w-[1000px]">
                     <thead className="border-b border-black/10 select-none">
                       <tr>
                         {["Product", "Category", "Stock", "Selling Price", "Stock Value", "Status"].map((h, i) => (
@@ -9338,7 +9338,7 @@ export default function POSBilling() {
                               const code = p.barcode || p.sku || "";
                               return (
                             <tr className="hover:bg-brand-tint transition-colors">
-                              <td data-full className="px-4 py-3.5">
+                              <td className="px-4 py-3.5">
                                 <div className="flex items-center">
                                   <div className="min-w-0">
                                     <p className="truncate text-sm font-black text-black">{p.name}</p>
@@ -9383,12 +9383,12 @@ export default function POSBilling() {
                                   </div>
                                 </div>
                               </td>
-                              <td data-label="Category" className="px-4 py-3.5">
+                              <td className="px-4 py-3.5">
                                 <span className="inline-block rounded-lg border border-[#C9A063]/40 bg-brand/10 px-2 py-1 text-[10px] font-black uppercase tracking-wider text-brand-dark">
                                   {p.category || "General"}
                                 </span>
                               </td>
-                              <td data-label="Stock" className="px-4 py-3.5 text-right">
+                              <td className="px-4 py-3.5 text-right">
                                 {isService ? (
                                   <span className="text-xs font-bold text-black/40">—</span>
                                 ) : p.variants && p.variants.length > 0 ? (
@@ -9403,7 +9403,7 @@ export default function POSBilling() {
                                   </div>
                                 )}
                               </td>
-                              <td data-label="Selling Price" className="px-4 py-3.5 text-right">
+                              <td className="px-4 py-3.5 text-right">
                                 {(() => {
                                   const fmt = (n: number) => n.toLocaleString("en-IN", { minimumFractionDigits: 2 });
                                   const short = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
@@ -9431,12 +9431,12 @@ export default function POSBilling() {
                                   );
                                 })()}
                               </td>
-                              <td data-label="Stock Value" className="px-4 py-3.5 text-right text-sm font-black text-black">
+                              <td className="px-4 py-3.5 text-right text-sm font-black text-black">
                                 {p.variants && p.variants.length > 0
                                   ? <span title="See each size / colour in the variant rows" className="inline-block rounded-lg border border-[#C9A063]/40 bg-brand-soft px-2 py-1 text-[10px] font-black uppercase tracking-wider text-brand-dark">Variant</span>
                                   : `₹${productStockValue(p).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`}
                               </td>
-                              <td data-label="Status" className="px-4 py-3.5">
+                              <td className="px-4 py-3.5">
                                 <div className="flex flex-col items-start gap-1">
                                   <span className={`rounded-lg border px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${status.cls}`}>{status.label}</span>
                                   {p.showInBilling === false && (
@@ -9444,7 +9444,7 @@ export default function POSBilling() {
                                   )}
                                 </div>
                               </td>
-                              <td data-full className="px-4 py-4 text-right">
+                              <td className="px-4 py-4 text-right">
                                 <div
                                   className="flex justify-end gap-1.5"
                                   onClick={(e) => e.stopPropagation()}
@@ -9516,7 +9516,7 @@ export default function POSBilling() {
                                 const last = vi === p.variants!.length - 1;
                                 return (
                                   <tr key={v.id} className="bg-brand-tint">
-                                    <td data-full className={`px-4 py-2.5 ${last ? "pb-3.5" : ""}`}>
+                                    <td className={`px-4 py-2.5 ${last ? "pb-3.5" : ""}`}>
                                       <div className="flex items-center gap-2.5 pl-3 border-l-2 border-[#C9A063]/60">
                                         <div className="min-w-0">
                                           <p className="truncate text-xs font-black text-black">{v.name}</p>
@@ -9530,10 +9530,10 @@ export default function POSBilling() {
                                         </div>
                                       </div>
                                     </td>
-                                    <td data-label="Category" className="px-4 py-2.5">
+                                    <td className="px-4 py-2.5">
                                       <span className="text-[9px] font-black uppercase tracking-wider text-black/35">Variant</span>
                                     </td>
-                                    <td data-label="Stock" className="px-4 py-2.5 text-right">
+                                    <td className="px-4 py-2.5 text-right">
                                       <div className="flex flex-col items-end">
                                         <span className={`inline-flex items-center gap-1.5 text-sm font-black ${v.stock <= 0 ? "text-[#DC2626]" : vLow ? "text-[#B45309]" : "text-black"}`}>
                                           <span className={`h-2 w-2 rounded-full ${dot}`} />
@@ -9542,17 +9542,17 @@ export default function POSBilling() {
                                         {vLimit > 0 && <span className="text-[9px] font-semibold text-black/40">Alert at {vLimit}</span>}
                                       </div>
                                     </td>
-                                    <td data-label="Selling Price" className="px-4 py-2.5 text-right">
+                                    <td className="px-4 py-2.5 text-right">
                                       <p className="text-xs font-black text-brand">₹{vPrice.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</p>
                                       <p className="text-[10px] font-bold text-black/45">Cost ₹{vCost.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</p>
                                     </td>
-                                    <td data-label="Stock Value" className="px-4 py-2.5 text-right text-xs font-black text-black">
+                                    <td className="px-4 py-2.5 text-right text-xs font-black text-black">
                                       ₹{(Math.max(0, v.stock) * vPrice).toLocaleString("en-IN", { maximumFractionDigits: 0 })}
                                     </td>
-                                    <td data-label="Status" className="px-4 py-2.5">
+                                    <td className="px-4 py-2.5">
                                       <span className={`rounded-lg border px-2 py-0.5 text-[9px] font-black uppercase tracking-wider ${vStatus.cls}`}>{vStatus.label}</span>
                                     </td>
-                                    <td data-full className="px-4 py-2.5 text-right">
+                                    <td className="px-4 py-2.5 text-right">
                                       <div className="flex justify-end items-center gap-1.5">
                                       <button
                                         onClick={() => {
@@ -9603,7 +9603,7 @@ export default function POSBilling() {
         {/* Order Details Modal */}
         {selectedOrder && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4">
-            <div className="bg-[#FFFFFF] rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="bg-[#FFFFFF] rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90dvh]">
               {/* Modal Header */}
               <div className="p-6 border-b border-black/10 flex justify-between items-center bg-[#FFFFFF]">
                 <div>

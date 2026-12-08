@@ -149,7 +149,7 @@ export default function ExpenseCategoryManager({ open, categories, usage, saving
 
   return (
     <div className="fixed inset-0 z-[500] flex items-center justify-center p-3 bg-black/55 backdrop-blur-sm">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-5 pt-5 pb-4 border-b border-black/10 flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
