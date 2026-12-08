@@ -135,7 +135,7 @@ export default function StockAdjustmentModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[110] flex items-center justify-center p-2 sm:p-4">
       <div className="bg-white rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.3)] w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[92vh]">
         {/* Header */}
         <div className="relative flex items-center justify-between overflow-hidden px-5 py-4 bg-gradient-to-br from-brand-soft via-white to-brand-soft text-black border-b border-[#C9A063]/30">
@@ -159,7 +159,7 @@ export default function StockAdjustmentModal({
           </button>
         </div>
 
-        <div className="p-5 space-y-4 overflow-y-auto">
+        <div className="p-3.5 sm:p-5 space-y-4 overflow-y-auto">
           {/* Target item */}
           <div className="p-4 bg-gradient-to-r from-brand/15 via-brand/5 to-white border border-[#C9A063]/40 rounded-xl flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -273,18 +273,20 @@ export default function StockAdjustmentModal({
               </button>
             </div>
             {!isSet && (
-              <div className="flex items-center gap-1.5 mt-2.5 flex-wrap">
-                <span className="text-[9px] font-black text-black uppercase tracking-wider mr-1">Quick:</span>
+              <div className="mt-2.5 flex items-center gap-1.5">
+                <span className="shrink-0 text-[9px] font-black text-black uppercase tracking-wider">Quick:</span>
+                <div className="grid min-w-0 flex-1 grid-cols-6 gap-1">
                 {QUICK.map((n) => (
                   <button
                     key={n}
                     type="button"
                     onClick={() => bump(n)}
-                    className="px-2.5 py-1 rounded-lg bg-white border border-black/10 hover:bg-brand hover:border-brand hover:text-white text-[10px] font-black text-black cursor-pointer transition-colors"
+                    className="min-w-0 whitespace-nowrap py-2 rounded-lg bg-white border border-black/10 hover:bg-brand hover:border-brand hover:text-white text-[10px] font-black text-black cursor-pointer transition-colors"
                   >
                     +{n}
                   </button>
                 ))}
+                </div>
               </div>
             )}
           </div>
