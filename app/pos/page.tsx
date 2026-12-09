@@ -2496,6 +2496,10 @@ export default function POSBilling() {
   };
 
   const handleDeleteOrder = async (orderId: string) => {
+    if (role !== "admin") {
+      alert("Only the admin can delete invoices.");
+      return;
+    }
     if (
       !window.confirm(
         "Are you sure you want to delete this invoice? This action cannot be undone.",
@@ -4511,7 +4515,7 @@ export default function POSBilling() {
               <History className="w-5 h-5 shrink-0" />
               Order History
             </button>
-            {role === "admin" && (
+            {(role === "admin" || role === "staff") && (
               <button
                 onClick={() => {
                   setActiveTab("outstanding_credits");
@@ -9874,7 +9878,7 @@ export default function POSBilling() {
         )}
 
         {/* OUTSTANDING CREDITS TAB */}
-        {role === "admin" && activeTab === "outstanding_credits" && (
+        {(role === "admin" || role === "staff") && activeTab === "outstanding_credits" && (
           <div className="max-w-7xl mx-auto w-full pb-8">
             <OutstandingCredits
               orders={orders as any}
@@ -9898,7 +9902,8 @@ export default function POSBilling() {
                 }
               }}
               onPrintInvoice={(invId) => setPrintModalData({ id: invId, type: "invoice" })}
-              onDeleteOrder={(orderId) => void handleDeleteOrder(orderId)}
+              onDeleteOrder={role === "admin" ? (orderId) => void handleDeleteOrder(orderId) : undefined}
+              isStaff={role === "staff"}
               onOrdersUpdated={async () => {
                 await fetchData();
               }}
