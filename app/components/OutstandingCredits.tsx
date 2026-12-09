@@ -646,6 +646,7 @@ export default function OutstandingCredits({
                               <DateParts
                                 value={order.credit_due_date || ""}
                                 disabled={isStaff || savingDueDateId === order.id}
+                                title={isStaff ? "Only admin can change the due date" : undefined}
                                 onChange={(v: string) => void handleDueDateChange(order, v)}
                                 className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer outline-none transition-all ${
                                   isOverdue
