@@ -9648,14 +9648,6 @@ export default function POSBilling() {
                   </div>
                   <div>
                     <div className="text-[10px] font-bold text-[#000000] uppercase tracking-wider mb-1">
-                      Address
-                    </div>
-                    <div className="text-sm font-semibold text-[#000000]">
-                      {selectedOrder.customerAddress || "N/A"}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] font-bold text-[#000000] uppercase tracking-wider mb-1">
                       Order Source
                     </div>
                     <div className="text-sm font-semibold text-[#000000]">
